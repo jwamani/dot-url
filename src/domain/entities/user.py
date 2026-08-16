@@ -1,8 +1,9 @@
 from datetime import datetime, timezone as tz
 from secrets import token_urlsafe
+from uuid import UUID
 
 class User:
-    def __init__(self, email: str, password: str, api_key_hash: str, created_at: datetime|None = None, is_active: bool = True, updated_at: datetime|None = None, id: str|None=None) -> None:
+    def __init__(self, email: str, password: str, api_key_hash: str, created_at: datetime|None = None, is_active: bool = True, updated_at: datetime|None = None, id: UUID|None=None) -> None:
         self.id = id
         self.email = email
         self.password = password
