@@ -27,8 +27,8 @@ class CreateShortLink:
             await uow.commit()
 
         return ShortLinkResponse(
-            id=created.id if created.id is not None else -1,
-            user_id=created.user_id,
+            id=str(created.id) if created.id is not None else "",
+            user_id=str(created.user_id) if created.user_id is not None else None,
             original_url=created.original_url,
             click_count=created.click_count,
             expires_at=created.expires_at,

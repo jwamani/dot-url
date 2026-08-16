@@ -13,8 +13,8 @@ class GetLinkStats:
             if link is None:
                 raise LinkNotFoundError(f"Link '{code}' not found")
         return ShortLinkResponse(
-            id=link.id,
-            user_id=link.user_id,
+            id=str(link.id) if link.id is not None else "",
+            user_id=str(link.user_id) if link.user_id is not None else None,
             original_url=link.original_url,
             click_count=link.click_count,
             expires_at=link.expires_at,

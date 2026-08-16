@@ -25,7 +25,7 @@ class CreateUser:
             await uow.commit()
         
         return UserResponse(
-            id=created_user.id or "",
+            id=str(created_user.id) if created_user.id else "",
             email=created_user.email,
             api_key=created_user.api_key_hash,
             is_active=created_user.is_active,
