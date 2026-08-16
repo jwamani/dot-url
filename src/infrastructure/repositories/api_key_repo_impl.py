@@ -7,16 +7,11 @@ from src.infrastructure.config import Settings
 
 class APIKeyGen(IApiKeyGenRepository):
     def generate(self, length: int = 32) -> str:
-        environ = os.getenv("environment")
-        if not environ:
-            environ = Settings().environment # type: ignore
-        if environ == "production":
-            env = "live"
-        else:
-            env = "test"
-        
+        environment = Settings().environment
+        env = "live" if environment == "production" else "test"
+
         random_string = os.urandom(length).hex()
-        
+
         return f"sk_{env}_{random_string}"
     
     def hash_key(self, api_key: str) -> str:

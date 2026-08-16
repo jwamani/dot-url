@@ -1,5 +1,6 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from uuid import UUID
 
 from src.application.interfaces.user_repository import IUserRepository
 from src.domain.entities.user import User
@@ -14,13 +15,13 @@ class UserRepository(IUserRepository):
         model = UserModel(
             email=user.email,
             password=user.password,
-            api_key=user.api_key_hash,
+            api_key_hash=user.api_key_hash,
             is_active=user.is_active,
         )
         self._session.add(model)
         await self._session.flush()
         return User(
-            id=str(model.id),
+            id=model.id,
             email=model.email,
             password=model.password,
             api_key_hash=model.api_key_hash,
@@ -37,7 +38,7 @@ class UserRepository(IUserRepository):
         if model is None:
             return None
         return User(
-            id=str(model.id),
+            id=model.id,
             email=model.email,
             password=model.password,
             api_key_hash=model.api_key_hash,
@@ -46,12 +47,12 @@ class UserRepository(IUserRepository):
             updated_at=model.updated_at,
         )
 
-    async def get_user_by_id(self, user_id: int) -> User | None:
+    async def get_user_by_id(self, user_id: UUID) -> User | None:
         model = await self._session.get(UserModel, user_id)
         if model is None:
             return None
         return User(
-            id=str(model.id),
+            id=model.id,
             email=model.email,
             password=model.password,
             api_key_hash=model.api_key_hash,
@@ -68,7 +69,7 @@ class UserRepository(IUserRepository):
         if model is None:
             return None
         return User(
-            id=str(model.id),
+            id=model.id,
             email=model.email,
             password=model.password,
             api_key_hash=model.api_key_hash,
@@ -86,8 +87,9 @@ class UserRepository(IUserRepository):
         model.api_key_hash = user.api_key_hash
         model.is_active = user.is_active
         await self._session.flush()
+        await self._session.refresh(model)
         return User(
-            id=str(model.id),
+            id=model.id,
             email=model.email,
             password=model.password,
             api_key_hash=model.api_key_hash,
@@ -101,7 +103,7 @@ class UserRepository(IUserRepository):
         models = result.scalars().all()
         return [
             User(
-                id=str(m.id),
+                id=m.id,
                 email=m.email,
                 password=m.password,
                 api_key_hash=m.api_key_hash,

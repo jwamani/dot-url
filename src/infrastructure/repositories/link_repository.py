@@ -1,5 +1,6 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from uuid import UUID
 
 from src.application.interfaces.link_repository import IShortLinkRepository
 from src.domain.entities.short_link import ShortLink
@@ -47,7 +48,7 @@ class ShortLinkRepository(IShortLinkRepository):
             expires_at=model.expires_at,
         )
 
-    async def get_by_user(self, user_id: int) -> list[ShortLink]:
+    async def get_by_user(self, user_id: UUID) -> list[ShortLink]:
         result = await self._session.execute(
             select(ShortLinkModel).where(ShortLinkModel.user_id == user_id)
         )
