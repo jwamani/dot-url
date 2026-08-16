@@ -1,0 +1,110 @@
+"""In-memory fakes for use cases unit tests.
+
+These stand in for the repository and generator abstractions so use cases can
+be exercised without a database or network access.
+"""
+
+from uuid import uuid4
+
+from src.domain.entities.short_link import ShortLink
+from src.domain.entities.user import User
+
+
+class FakeShortLinkRepository:
+    def __init__(self, links: list[ShortLink] | None = None) -> None:
+        self._by_code = {link.short_code: link for link in links or []}
+
+    async def create_link(self, link: ShortLink) -> ShortLink:
+        link.id = uuid4()
+        self._by_code[link.short_code] = link
+        return link
+
+    async def get_by_code(self, code: str) -> ShortLink | None:
+        return self._by_code.get(code)
+
+    async def get_by_user(self, user_id):
+        return [link for link in self._by_code.values() if link.user_id == user_id]
+
+    async def delete_link(self, code: str) -> None:
+        self._by_code.pop(code, None)
+
+    async def increment_clicks(self, code: str) -> None:
+        link = self._by_code.get(code)
+        if link is not None:
+            link.increment_clicks()
+
+
+class FakeUserRepository:
+    def __init__(self, users: list[User] | None = None) -> None:
+        self._by_email = {user.email: user for user in users or []}
+        self._rows = list(users or [])
+
+    async def create_user(self, user: User) -> User:
+        user.id = uuid4()
+        self._rows.append(user)
+        self._by_email[user.email] = user
+        return user
+
+    async def get_user_by_email(self, email: str) -> User | None:
+        return self._by_email.get(email)
+
+    async def get_user_by_id(self, user_id):
+        return next((user for user in self._rows if user.id == user_id), None)
+
+    async def get_user_by_api_key(self, api_key: str) -> User | None:
+        return next(
+            (user for user in self._rows if user.api_key_hash == api_key), None
+        )
+
+    async def update_user(self, user: User) -> User:
+        for index, existing in enumerate(self._rows):
+            if existing.id == user.id:
+                self._rows[index] = user
+                return user
+        raise ValueError(f"User {user.id} not found")
+
+    async def get_all(self) -> list[User]:
+        return list(self._rows)
+
+
+class FakeUnitOfWork:
+    def __init__(
+        self,
+        links: FakeShortLinkRepository | None = None,
+        users: FakeUserRepository | None = None,
+    ) -> None:
+        self.links = links or FakeShortLinkRepository()
+        self.users = users or FakeUserRepository()
+
+    async def __aenter__(self) -> "FakeUnitOfWork":
+        return self
+
+    async def __aexit__(self, exc_type, exc, traceback) -> None:
+        return None
+
+    async def commit(self) -> None:
+        return None
+
+    async def rollback(self) -> None:
+        return None
+
+
+class FakeIdGenerator:
+    def __init__(self, code: str = "abc123") -> None:
+        self._code = code
+
+    def generate(self, length: int = 6) -> str:
+        return self._code
+
+
+class FakeApiKeyGen:
+    key = "sk_test_key"
+
+    def generate(self, length: int = 32) -> str:
+        return self.key
+
+    def hash_key(self, api_key: str) -> str:
+        return api_key
+
+    def verify_key(self, api_key: str, hashed_key: str) -> bool:
+        return api_key == hashed_key
