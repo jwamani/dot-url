@@ -1,5 +1,6 @@
 
 from abc import ABC, abstractmethod
+from uuid import UUID
 
 from ...domain.entities.user import User
 
@@ -16,7 +17,7 @@ class IUserRepository(ABC):
         pass
 
     @abstractmethod
-    async def get_user_by_id(self, user_id: int) -> User|None:
+    async def get_user_by_id(self, user_id: UUID) -> User|None:
         """Get a user by their ID"""
         pass
     

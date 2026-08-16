@@ -1,6 +1,7 @@
 """absract classes for the short links"""
 
 from abc import ABC, abstractmethod
+from uuid import UUID
 
 from ...domain.entities.short_link import ShortLink
 
@@ -16,7 +17,7 @@ class IShortLinkRepository(ABC):
         pass
     
     @abstractmethod
-    async def get_by_user(self, user_id: int) -> list[ShortLink]:
+    async def get_by_user(self, user_id: UUID) -> list[ShortLink]:
         """Get all short links for a user"""
         pass
     
