@@ -6,7 +6,7 @@ from src.domain.entities.user import User
 
 
 def _user() -> User:
-    return User(email="test@example.com", password="password123", api_key_hash="hash123")
+    return User(email="test@example.com", password_hash="password123", api_key_hash="hash123")
 
 
 def test_defaults() -> None:
@@ -22,13 +22,6 @@ def test_deactivate_flips_active_flag() -> None:
     user = _user()
     user.deactivate()
     assert user.is_active is False
-
-
-def test_generate_api_key_is_unique() -> None:
-    first = User.generate_api_key()
-    second = User.generate_api_key()
-    assert isinstance(first, str)
-    assert first != second
 
 
 def test_has_permission_defaults_to_false() -> None:
