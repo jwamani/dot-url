@@ -561,7 +561,7 @@ Run `make metrics-up` first.
    `pg_stat_activity` shows a `Lock` wait and who is blocking. After the rollback, a single very slow
    `update` appears.*
 
-4. **Test the obvious fix.** Raise `POOL_SIZE` in `connection.py` to 20 and run `make loadtest`. Write
+4. **Test the obvious fix.** Raise `CONNECTIONS` in `connection.py` to 30 and run `make loadtest`. Write
    down your prediction first. Then put it back.
    *Measured for the hot link: `acquire` fell from 101 to 54 ms, but `update` rose from 41 to 83 ms, and
    throughput stayed at about 330 requests per second. The queue moved from the pool to the row lock; it

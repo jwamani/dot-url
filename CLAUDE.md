@@ -61,4 +61,7 @@ interfaces in `application/interfaces`, and `container.py` wires them together.
 - At most two files per commit, grouped so that each commit makes sense by itself.
 - Conventional messages: `feat(links): ...`, `fix(auth): ...`, `test: ...`, `chore: ...`.
 - No `Co-Authored-By` lines and no mention of AI tools in commits or pull requests.
-- Work on a branch. Push only when asked.
+- One short-lived branch per phase, started from `main`. No branches on top of branches.
+- Merge into `main` after each significant step that passes `make check`, then delete the branch.
+  `main` always holds the latest working state.
+- Push only when asked.
