@@ -61,11 +61,22 @@ smaller change than that proves nothing without more runs. Compare Phase 2 with 
 
 *Learn: caching, invalidation, stampedes, graceful degradation.*
 
-- [ ] Redis cache-aside for code lookups, with TTLs that never outlive the link
-- [ ] Cache misses briefly, so unknown codes do not reach Postgres every time
-- [ ] Collapse simultaneous misses for the same code into one query
-- [ ] Keep redirecting from Postgres when Redis is slow or down
-- [ ] Select only the needed columns on the hot path
+- [x] Redis cache-aside for code lookups, never redirecting after the link expires
+- [x] Cache misses briefly, so unknown codes do not reach Postgres every time
+- [x] Collapse simultaneous misses for the same code into one query
+- [x] Keep redirecting from Postgres when Redis is slow or down
+- [x] Select only the needed columns on the hot path
+
+**Result:** correct and resilient, but not faster yet. Requests per second, before and after:
+
+| Workload | Before | After | Without the click write |
+| --- | --- | --- | --- |
+| Spread | 513, 513 | 347, 352 | 668 |
+| 1,000 popular links | 492, 499 | 399, 461 | 2,463 |
+| One hot link | 285, 315 | 310, 361 | 3,024 |
+
+The click write outweighs everything the cache saves ([lesson](docs/learning/03-caching.md)). **Release this
+together with Phase 3**, whose target is the last column.
 
 ## Phase 3: Click pipeline
 
@@ -102,7 +113,8 @@ smaller change than that proves nothing without more runs. Compare Phase 2 with 
 - [ ] Structured logs with request IDs and no secrets
 - [x] Prometheus metrics for requests, database operations and the pool, with a Grafana dashboard
   ([guide](docs/metrics.md)), done early so that the other phases can be measured
-- [ ] Metrics for cache hits and queue lag, added along with those features
+- [x] Metrics for the cache
+- [ ] Metrics for queue lag, added along with the click pipeline
 - [ ] OpenTelemetry traces from request to database and worker
 - [ ] Objectives for redirect latency and availability, with a dashboard
 
