@@ -9,6 +9,7 @@ A URL shortener built to learn FastAPI and backend engineering, including behavi
 - `make -j4 check`: lint, format check, strict types and tests; must pass before a change is done
 - `make fix`: apply safe lint fixes and formatting
 - `make loadtest`: redirect throughput and time per operation; run it with nothing else busy
+- `make overload`: what visitors get beyond the limits, and while Postgres or Redis hangs
 - `make metrics-up`: Prometheus and Grafana at localhost:3001 (see `docs/metrics.md`)
 - `make stack-up`, `make stack-test`: the whole service in containers at localhost:8080, and a check of it
   (see `docs/deployment.md`)
@@ -38,6 +39,7 @@ interfaces in `application/interfaces`, and `container.py` wires them together.
   fails at startup.
 - Never block the event loop: password hashing and other CPU-heavy work goes to a thread.
 - Every network call has a timeout. Every queue, pool and cache has a bound.
+- Anything slow gets a `Bulkhead`, so that it cannot use up the places of requests that do not need it.
 
 ## Data
 

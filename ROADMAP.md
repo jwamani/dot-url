@@ -118,7 +118,7 @@ The hot link now gains from more processes: 2,208, 3,732 and 5,694 requests per 
 *Learn: query plans, index cost, pooling, zero-downtime migrations.*
 
 - [ ] Drop redundant indexes: `short_code` has three, at about 3.8 MB each per 100,000 links
-- [ ] Size the connection pool from measurements, with statement and pool timeouts
+- [ ] Size the connection pool from measurements
 - [ ] Keyset pagination for a user's links
 - [ ] Partition `link_clicks` by time, with a retention policy
 
@@ -126,11 +126,17 @@ The hot link now gains from more processes: 2,208, 3,732 and 5,694 requests per 
 
 *Learn: rate limiting, load shedding, failure testing.*
 
-- [ ] Atomic per-key rate limiting in Redis, with `429` and `Retry-After`
-- [ ] Reject excess work early instead of queueing it without limit
+- [x] Atomic rate limits in Redis, per user and per address, with `429` and `Retry-After`
+- [x] Reject excess work early instead of queueing it without limit
+- [x] Time limits for connections and queries
 - [x] Liveness endpoint and graceful shutdown
 - [ ] Readiness endpoint, if something needs it
-- [ ] Failure tests: stop Redis, slow Postgres and exhaust the pool during load
+- [x] Failure tests: freeze Redis, freeze Postgres and exhaust the pool during load (`make overload`)
+
+**Result** ([lesson](docs/learning/05-overload.md)): with 1,000 connections, good answers rose from 1,404 to 1,983 per
+second and the typical wait fell from 217 to 47 ms. A frozen Postgres no longer leaves visitors without an answer.
+
+- [ ] Stop floods before they reach the application, with a firewall or a CDN
 
 ## Phase 6: See what is happening
 
