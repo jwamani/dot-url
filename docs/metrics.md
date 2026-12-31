@@ -21,6 +21,8 @@ Grafana shows the development server and load tests; choose with the `app` menu.
 | `db_operation_duration_seconds` | Time per database operation, by `operation` |
 | `db_pool_connections` | Connections `in_use` and `idle` |
 | `db_pool_connections_limit` | Most connections the pool will open (15) |
+| `cache_lookups_total` | Cache lookups, by `result` ([meanings](learning/03-caching.md#watching-it)) |
+| `cache_operation_duration_seconds` | Time per cache operation, `get` or `set` |
 | `process_cpu_seconds_total` | CPU time used; its rate is the number of cores in use |
 
 | `operation` | What it covers |

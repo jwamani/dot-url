@@ -40,7 +40,8 @@ interfaces needed; link_repo.., user_repo.., cache_repo.., code_generator.
 
 ## running it
 
-needs [uv](https://docs.astral.sh/uv/) and postgres; the tests also need docker.
+needs [uv](https://docs.astral.sh/uv/) and postgres; the tests also need docker. redis is optional: without
+it, redirects read from postgres. it is expected at `redis://localhost:6379/0`; set `REDIS_URL` to change that.
 
 ```sh
 echo 'DB_URL=postgresql+asyncpg://user:password@localhost/dot_url' > .env
