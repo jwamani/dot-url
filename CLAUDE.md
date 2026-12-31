@@ -8,6 +8,8 @@ A URL shortener built to learn FastAPI and backend engineering, including behavi
 - `uv sync`: install everything (Python 3.13, dev tools included)
 - `make -j4 check`: lint, format check, strict types and tests; must pass before a change is done
 - `make fix`: apply safe lint fixes and formatting
+- `make loadtest`: redirect throughput and time per operation; run it with nothing else busy
+- `make metrics-up`: Prometheus and Grafana at localhost:3001 (see `docs/metrics.md`)
 - `uv run alembic upgrade head`: apply migrations
 - `uv run uvicorn src.main:app --reload`: run locally (reads `.env`)
 
@@ -52,6 +54,7 @@ interfaces in `application/interfaces`, and `container.py` wires them together.
 - Unit tests use the fakes. Anything depending on locking, constraints or concurrency runs on Postgres.
 - Performance claims need before and after numbers from the same machine and workload. Check that
   every response was the expected one before trusting a benchmark.
+- New operations that wait on something (cache, queue, network) report a duration metric.
 
 ## Commits
 

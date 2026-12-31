@@ -1,0 +1,70 @@
+# Reading the metrics
+
+| View | Use it for | How |
+| --- | --- | --- |
+| Terminal | Before and after comparisons | `make loadtest` prints a breakdown per redirect |
+| Grafana | Watching the service over time | `make metrics-up`, then <http://localhost:3001> |
+| Raw | Checking that a metric exists | `curl localhost:9464/metrics` while the app runs |
+
+Grafana shows the development server and load tests; choose with the `app` menu. Stop it with
+`make metrics-down`, which keeps the history. It needs Docker on Linux.
+
+## What is measured
+
+| Metric | Meaning |
+| --- | --- |
+| `http_request_duration_seconds` | Time per request, by method, endpoint and status |
+| `http_requests_in_progress` | Requests being handled now |
+| `db_operation_duration_seconds` | Time per database operation, by `operation` |
+| `db_pool_connections` | Connections `in_use` and `idle` |
+| `db_pool_connections_limit` | Most connections the pool will open (15) |
+| `process_cpu_seconds_total` | CPU time used; its rate is the number of cores in use |
+
+| `operation` | What it covers |
+| --- | --- |
+| `acquire` | Waiting for a free connection, plus the check that it is still alive |
+| `select` | Reads. The first query of a transaction also carries its `BEGIN` |
+| `insert`, `update`, `delete` | Writes, including any wait for a row lock |
+| `commit`, `rollback` | Ending the transaction; a commit waits for the disk |
+
+## How to read a slow request
+
+1. **Is CPU near 100% of one core?** Then Python is the limit. Every step looks slow, because a
+   finished query still has to wait its turn on the event loop. Do less work per request, or add
+   workers. Tuning Postgres will not help.
+2. **Is `acquire` high?** Connections are all taken. Ask what is holding them before making the pool
+   bigger: it is usually a slow step further down.
+3. **Is `update` high but `select` low?** Suspect lock waits: requests are queueing for one row.
+4. **Is `commit` high?** The disk is the limit. Batch the writes.
+
+Times are measured in Python, so they include waiting for the event loop. They say how long the
+request waited, not how long Postgres worked.
+
+Averages hide slow requests; look at p99 as well. Percentiles are estimates, only as precise as the
+histogram buckets in `metrics.py`.
+
+## Worked example: the redirect after Phase 1
+
+| Step | Spread over all links | One hot link |
+| --- | --- | --- |
+| acquire | 68.5 ms | 100.8 ms |
+| select | 6.3 ms | 0.5 ms |
+| update | 3.4 ms | **40.5 ms** |
+| commit | 7.7 ms | 2.7 ms |
+| everything else | 6.8 ms | 1.2 ms |
+| CPU, one core | **101%** | 71% |
+
+`acquire` is the largest in both, but it is a symptom, with two different causes:
+
+- **Spread:** Python is out of CPU. Connections come back late because the code using them is waiting
+  for its turn. A bigger pool would only move the queue.
+- **One hot link:** there is CPU to spare. Every request holds a connection while it waits for the
+  same row lock, so the pool runs dry. A bigger pool would only lengthen the queue for the lock.
+
+## Adding a metric
+
+Define it in `Metrics`, and keep labels to small fixed sets: never a short code, user id or URL. Each
+distinct value becomes its own time series, held in memory until the process stops.
+
+Metrics are served on a separate local port, so the public API never exposes them. With several
+workers each would need its own port; Phase 7 deals with that.
