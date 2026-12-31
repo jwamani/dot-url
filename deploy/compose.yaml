@@ -20,6 +20,8 @@ x-app: &app
     DB_URL: postgresql+asyncpg://dot_url:${POSTGRES_PASSWORD:?run make stack-up}@postgres/dot_url
     REDIS_URL: redis://redis:6379/0
     IP_HASH_KEY: ${IP_HASH_KEY:?run make stack-up}
+    SIGNUPS_PER_HOUR: ${SIGNUPS_PER_HOUR:-10}
+    API_CALLS_PER_MINUTE: ${API_CALLS_PER_MINUTE:-120}
     # Reachable from outside the container, but only published on this machine (see ports).
     METRICS_HOST: 0.0.0.0
 
