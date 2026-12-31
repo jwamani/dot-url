@@ -13,6 +13,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from src.application.click_writer import ClickWriter
 from src.config.logging_conf import setup_logging
 from src.container import Container
+from src.domain.exceptions.limit_exceptions import ServiceUnavailableError
 from src.infrastructure.cache.connection import create_redis
 from src.infrastructure.clicks.redis_click_consumer import BATCH_SIZE, RedisClickConsumer
 from src.infrastructure.observability.metrics import Metrics
@@ -26,6 +27,8 @@ REDIS_TIMEOUT_SECONDS = 5.0
 # small ones. It is also about how far the totals lag behind.
 COLLECT_SECONDS = 0.2
 RETRY_SECONDS = 1.0
+# A batch that is stopped has to start again, so give it plenty of time.
+QUERY_TIMEOUT_SECONDS = 30.0
 
 
 async def write_until_stopped(
@@ -44,7 +47,7 @@ async def write_until_stopped(
             written = await writer.write_batch()
             metrics.clicks_written.inc(written)
             metrics.click_queue_length.set(await consumer.queue_length())
-        except (RedisError, SQLAlchemyError, OSError):
+        except (RedisError, SQLAlchemyError, ServiceUnavailableError, OSError):
             # Nothing is lost: unacknowledged clicks are read again. Preparing again matters
             # when Redis restarted empty, because the consumer group is gone too.
             logger.exception("Could not write clicks, trying again in %s s", RETRY_SECONDS)
@@ -58,6 +61,7 @@ async def write_until_stopped(
 async def main() -> None:
     setup_logging()
     container = Container()
+    container.query_timeout.override(QUERY_TIMEOUT_SECONDS)
     settings, metrics = container.config(), container.metrics()
     redis = create_redis(settings.redis_url, timeout=REDIS_TIMEOUT_SECONDS)
     consumer = RedisClickConsumer(redis, name=f"{socket.gethostname()}-{os.getpid()}")
