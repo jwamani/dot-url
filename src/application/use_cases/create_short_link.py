@@ -1,4 +1,4 @@
-from datetime import datetime, timezone as tz
+from datetime import UTC, datetime
 
 from src.application.dtos.link_dtos import CreateShortLinkRequest, ShortLinkResponse
 from src.application.interfaces.id_gen_repository import AbstractIdGenerator
@@ -21,7 +21,7 @@ class CreateShortLink:
                 scode=code,
                 original_url=str(request.original_url),
                 click_count=0,
-                created_at=datetime.now(tz.utc),
+                created_at=datetime.now(UTC),
             )
             created = await uow.links.create_link(link)
             await uow.commit()
@@ -30,6 +30,7 @@ class CreateShortLink:
             id=str(created.id) if created.id is not None else "",
             user_id=str(created.user_id) if created.user_id is not None else None,
             original_url=created.original_url,
+            short_code=created.short_code,
             click_count=created.click_count,
             expires_at=created.expires_at,
             created_at=created.created_at,
