@@ -77,6 +77,23 @@ class Metrics:
             registry=self.registry,
         )
 
+        self.clicks_queued = Counter(
+            "clicks_queued",
+            "Clicks offered to the queue, by result: queued, full, error or skipped",
+            ["result"],
+            registry=self.registry,
+        )
+        self.clicks_written = Counter(
+            "clicks_written",
+            "Clicks that the worker took from the queue and stored",
+            registry=self.registry,
+        )
+        self.click_queue_length = Gauge(
+            "click_queue_length",
+            "Clicks waiting to be stored, as last seen by the worker",
+            registry=self.registry,
+        )
+
     def time_db(self, operation: str) -> AbstractContextManager[None]:
         return _timed(self.db_duration, operation)
 
