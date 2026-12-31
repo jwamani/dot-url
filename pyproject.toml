@@ -47,6 +47,10 @@ line-length = 100
 target-version = "py312"
 extend-exclude = ["alembic/versions"]
 
+[tool.ruff.format]
+# It quotes code exactly as it is, or was.
+exclude = ["docs/before-and-after.md"]
+
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "ANN", "ASYNC", "S", "SIM", "PT", "RUF"]
 
