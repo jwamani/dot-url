@@ -13,5 +13,9 @@ class LinkAlreadyExistsError(Exception):
     pass  # custom alias already taken
 
 
+class InvalidCursorError(Exception):
+    pass  # 400
+
+
 class InvalidUrlError(Exception):
     pass
