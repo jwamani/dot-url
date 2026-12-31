@@ -40,6 +40,11 @@ interfaces needed; link_repo.., user_repo.., cache_repo.., code_generator.
 
 ## running it
 
+everything in containers, needing only docker: `make stack-up`, then <http://localhost:8080>. see
+[deployment](docs/deployment.md).
+
+for development:
+
 needs [uv](https://docs.astral.sh/uv/) and postgres; the tests also need docker. redis is optional: without
 it, redirects read from postgres. it is expected at `redis://localhost:6379/0`; set `REDIS_URL` to change that.
 
