@@ -7,7 +7,7 @@ from ...domain.entities.user import User
 class IUserRepository(ABC):
     @abstractmethod
     async def create_user(self, user: User) -> User:
-        """Create a new user"""
+        """Create a new user, or raise EmailAlreadyExistsError"""
         pass
 
     @abstractmethod
@@ -21,8 +21,8 @@ class IUserRepository(ABC):
         pass
 
     @abstractmethod
-    async def get_user_by_api_key(self, api_key: str) -> User | None:
-        """Get a user by their API key"""
+    async def get_user_by_api_key_hash(self, api_key_hash: str) -> User | None:
+        """Get a user by the hash of their API key"""
         pass
 
     @abstractmethod
