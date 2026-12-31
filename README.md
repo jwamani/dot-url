@@ -50,6 +50,16 @@ uv run alembic upgrade head
 uv run uvicorn src.main:app --reload
 ```
 
+clicks are queued in redis, and a worker writes them to postgres. run it in a second terminal, or the counts
+stop moving:
+
+```sh
+uv run python -m src.worker
+```
+
+set `IP_HASH_KEY` to a long random value to store visitors' addresses as keyed hashes. without it, no trace of
+the address is stored. give redis the `volatile-lru` policy, so that it never evicts queued clicks.
+
 sign up, then send the returned api key when creating links or reading stats. the key is shown
 only once.
 
