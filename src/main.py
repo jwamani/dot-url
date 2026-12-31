@@ -7,8 +7,7 @@ from fastapi import FastAPI
 
 from src.config.logging_conf import setup_logging
 from src.container import Container
-from src.infrastructure.database.base import Base
-from src.presentation.api.v1 import link, users
+from src.presentation.api.v1 import auth, link, users
 from src.presentation.error_handler import register_exception_handlers
 
 setup_logging()
@@ -17,19 +16,13 @@ logger = logging.getLogger(__name__)
 
 
 container = Container()
-container.wire(modules=[link, users])
+container.wire(modules=[auth, link, users])
 engine = container.engine()
-
-
-async def init_models() -> None:
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
-    await init_models()
-    logger.info("Application startup: Database models initialized.")
+    logger.info("Application startup complete.")
     yield
     logger.info("Shutting down: Closing database connection...")
     await engine.dispose()
