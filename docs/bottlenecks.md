@@ -1,21 +1,21 @@
 # Bottlenecks
 
 Everything known to limit the service, with evidence, so that we choose work by what it gains. Measured on
-2026-12-31 after Phase 2, on one 12-core laptop that also ran Postgres, Redis and the load generator.
+2026-12-31 after Phase 2, so "today" below means before Phase 3, on one 12-core laptop that also ran Postgres, Redis and the load generator.
 
 ## Summary
 
 | # | Bottleneck | Evidence | Effort | Decision |
 | --- | --- | --- | --- | --- |
 | 1 | [Connections are reopened constantly](#1-connections-are-reopened-constantly) | 28% of CPU; popular links 445 → 690 req/s without it | Minutes | **Done** |
-| 2 | [Clicks are written inside the request](#2-clicks-are-written-inside-the-request) | Popular links 2,463 req/s without it | Large | **Phase 3** |
-| 3 | [One row per link takes every click](#3-one-row-per-link-takes-every-click) | About 300 req/s with 1, 2 or 4 processes | Solved by 2 | **Phase 3** |
-| 4 | [Only one CPU core is used](#4-only-one-cpu-core-is-used) | 4 processes: 666 → 1,802 req/s | Medium | After Phase 3 |
-| 5 | [SQLAlchemy's share of the CPU](#5-sqlalchemys-share-of-the-cpu) | 45% of CPU once 1 is fixed | Medium | Solved by 2 for redirects |
+| 2 | [Clicks are written inside the request](#2-clicks-are-written-inside-the-request) | Popular links 2,463 req/s without it | Large | **Done** |
+| 3 | [One row per link takes every click](#3-one-row-per-link-takes-every-click) | About 300 req/s with 1, 2 or 4 processes | Solved by 2 | **Done** |
+| 4 | [Only one CPU core is used](#4-only-one-cpu-core-is-used) | 4 processes: 666 → 1,802 req/s | Medium | **Next** |
+| 5 | [SQLAlchemy's share of the CPU](#5-sqlalchemys-share-of-the-cpu) | 45% of CPU once 1 is fixed | Medium | Solved for cached redirects |
 | 6 | [Nothing limits a flood of requests](#6-nothing-limits-a-flood-of-requests) | From the code, not measured | Medium | Phase 5 |
 | 7 | [Signups are expensive on purpose](#7-signups-are-expensive-on-purpose) | 31 per second, 177 ms CPU each | Small | Limit in Phase 5 |
 | 8 | [Every API call looks up its key](#8-every-api-call-looks-up-its-key) | 682 µs per call | Small | Measure again after 1 |
-| 9 | [Redundant indexes](#9-redundant-indexes) | 3 indexes on one column | Small | `link_clicks` in Phase 3, rest in 4 |
+| 9 | [Redundant indexes](#9-redundant-indexes) | 3 indexes on one column | Small | `link_clicks` done, rest in Phase 4 |
 | 10 | [The connection check](#10-the-connection-check) | 95 µs per transaction | Tiny | Leave |
 
 Gains do not add up: fixing one changes what the others are worth.
@@ -82,7 +82,8 @@ The alternative is much cheaper:
 | Adding it to a Redis queue | 42 µs |
 | Worker writing batches of 500 | 1.3 µs |
 
-- **Fix:** Phase 3. Queue the click, and let a worker write batches.
+- **Fixed in Phase 3:** the click is queued, and a worker writes batches. Spread now reaches 613 req/s, popular
+  links 1,896 and the hot link 2,203 ([lesson](learning/04-click-pipeline.md)).
 - **Cost:** counts lag by a moment, and there is a queue and a worker to run, monitor and recover.
 
 ### 3. One row per link takes every click
@@ -102,7 +103,8 @@ more hardware only makes the queue longer. This limit is in the design.
 There are three ways out: hold the lock for less time (the ceiling moves a little), split the count over
 several rows (ten rows, about ten times the ceiling), or take the lock less often.
 
-- **Fix:** the third. Phase 3 turns hundreds of clicks on a link into a single update.
+- **Fixed in Phase 3,** the third way: hundreds of clicks on a link become a single update. The hot link now
+  reaches 2,208, 3,732 and 5,694 req/s with 1, 2 and 4 processes.
 
 ### 4. Only one CPU core is used
 
@@ -111,7 +113,8 @@ throughput, while sharing the machine with everything else.
 
 - **Fix:** run several workers. First, each needs its own metrics port, and the total number of connections
   must fit: 4 processes with 15 each is 60 of 100.
-- **Why not now:** it multiplies whatever each process does, waste included, and does nothing for item 3.
+- **Why it waited:** it multiplies whatever each process does, waste included, and did nothing for item 3. Both reasons are
+  gone since Phase 3.
 
 ### 5. SQLAlchemy's share of the CPU
 
@@ -147,8 +150,8 @@ present, which inflates them.
 
 - `short_links.short_code` has three indexes where one will do. Each takes 3.8 MB per 100,000 links and
   slows down creating links. Redirects suffer little: 82% of click updates touched no index.
-- `link_clicks` is still empty, but Phase 3 will insert a row there for each click. Its index on `link_id`
-  is redundant, because the one on `(link_id, clicked_at)` answers the same queries. It should go first.
+- `link_clicks` gets a row for each click. Its index on `link_id` was redundant, because the one on
+  `(link_id, clicked_at)` answers the same queries. Phase 3 dropped it.
 
 ### 10. The connection check
 
@@ -159,8 +162,8 @@ Postgres causes no errors. Not worth giving up.
 
 1. **Done: item 1.** Two numbers and a metric, for the largest gain per line of code in the project. Phase 3
    is measured against this healthier baseline.
-2. **Next: Phase 3**, for items 2, 3 and 5, starting with the redundant `link_clicks` index.
-3. **Then item 4**, once each process is efficient.
+2. **Done: Phase 3**, for items 2, 3 and 5.
+3. **Next: item 4**, now that each process is efficient.
 4. **Phases 4 and 5** for the rest.
 
 ## How far to trust these numbers

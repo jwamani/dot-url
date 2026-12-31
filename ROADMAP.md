@@ -96,12 +96,22 @@ links that are not cached stay slower until Phase 3.
 
 *Learn: queues, batching, backpressure, at-least-once delivery, idempotency.*
 
-- [ ] Drop the redundant `link_id` index on `link_clicks` before filling the table
-- [ ] Move click writes out of the request through a Redis Stream
-- [ ] Worker that writes batches to `link_clicks` and updates the totals
-- [ ] Safe reprocessing after a crash, without counting twice
-- [ ] A bounded stream, with a defined policy for when it is full
-- [ ] Hash IP addresses with a secret key
+- [x] Drop the redundant `link_id` index on `link_clicks` before filling the table
+- [x] Move click writes out of the request through a Redis Stream
+- [x] Worker that writes batches to `link_clicks` and updates the totals
+- [x] Safe reprocessing after a crash, without counting twice
+- [x] A bounded stream, with a defined policy for when it is full
+- [x] Hash IP addresses with a secret key
+
+**Result** ([lesson](docs/learning/04-click-pipeline.md)), two runs each:
+
+| Workload | Before: requests/s | After: requests/s | After: p99 |
+| --- | --- | --- | --- |
+| Spread | 386, 361 | 613, 615 | 270, 262 ms |
+| 1,000 popular links | 675, 647 | 1,896, 1,858 | 84, 88 ms |
+| One hot link | 323, 332 | 2,203, 2,169 | 34, 32 ms |
+
+The hot link now gains from more processes: 2,208, 3,732 and 5,694 requests per second with 1, 2 and 4.
 
 ## Phase 4: Postgres in depth
 
@@ -129,7 +139,7 @@ links that are not cached stay slower until Phase 3.
 - [x] Prometheus metrics for requests, database operations and the pool, with a Grafana dashboard
   ([guide](docs/metrics.md)), done early so that the other phases can be measured
 - [x] Metrics for the cache
-- [ ] Metrics for queue lag, added along with the click pipeline
+- [x] Metrics for queue lag, added along with the click pipeline
 - [ ] OpenTelemetry traces from request to database and worker
 - [ ] Objectives for redirect latency and availability, with a dashboard
 
