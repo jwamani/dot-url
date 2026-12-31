@@ -1,0 +1,9 @@
+# Only what the image needs. An allowlist cannot leak a secret that someone adds later.
+*
+!pyproject.toml
+!uv.lock
+!alembic.ini
+!alembic
+!src
+**/__pycache__
+**/.env*
