@@ -9,3 +9,7 @@ scrape_configs:
         labels: {app: development}
       - targets: ["127.0.0.1:9465"]
         labels: {app: loadtest}
+      - targets: ["127.0.0.1:9466"]
+        labels: {app: development worker}
+      - targets: ["127.0.0.1:9467"]
+        labels: {app: loadtest worker}
