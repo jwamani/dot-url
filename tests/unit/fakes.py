@@ -20,6 +20,7 @@ from src.application.interfaces.click_queue import IClickQueue
 from src.application.interfaces.click_repository import IClickRepository
 from src.application.interfaces.id_gen_repository import AbstractIdGenerator
 from src.application.interfaces.link_cache import CachedLookup, ILinkCache
+from src.application.pagination import LinkCursor
 from src.domain.entities.click import Click
 from src.domain.entities.link_target import LinkTarget
 from src.domain.entities.short_link import ShortLink
@@ -54,8 +55,10 @@ class FakeShortLinkRepository(IShortLinkRepository):
         assert link.id is not None
         return LinkTarget(link.id, link.original_url, link.expires_at)
 
-    async def get_by_user(self, user_id: UUID) -> list[ShortLink]:
-        return [link for link in self._by_code.values() if link.user_id == user_id]
+    async def list_by_user(
+        self, user_id: UUID, limit: int, after: LinkCursor | None = None
+    ) -> list[ShortLink]:
+        raise NotImplementedError("Paging is tested on Postgres")
 
     async def delete_link(self, code: str) -> None:
         self._by_code.pop(code, None)
