@@ -3,6 +3,8 @@
 Each phase ends with `make check` passing and, where performance is involved, new numbers in the
 table below. Order matters: correct first, then measured, then fast.
 
+[Before and after](docs/before-and-after.md) shows the old code, the principle and the new code of each improvement.
+
 ## Baseline (2026-12-31)
 
 From `make loadtest`: one uvicorn worker, Postgres 18 in Docker, 100,000 links, 50 connections for
@@ -145,13 +147,17 @@ second and the typical wait fell from 217 to 47 ms. A frozen Postgres no longer 
 
 *Learn: metrics, tracing, service-level objectives.*
 
-- [ ] Structured logs with request IDs and no secrets
+- [x] Structured logs with request IDs and no secrets
 - [x] Prometheus metrics for requests, database operations and the pool, with a Grafana dashboard
   ([guide](docs/metrics.md)), done early so that the other phases can be measured
 - [x] Metrics for the cache
 - [x] Metrics for queue lag, added along with the click pipeline
-- [ ] OpenTelemetry traces from request to database and worker
-- [ ] Objectives for redirect latency and availability, with a dashboard
+- [x] OpenTelemetry traces from request to database and worker (`make tracing-up`)
+- [x] Objectives for redirect latency and availability, with a dashboard and tested alerts
+- [ ] Send alerts to a person, and check the service from another machine
+
+**Result** ([lesson](docs/learning/07-visibility.md)): one trace follows a visit into the worker, at no measurable cost with
+1% of requests traced. It also exposed requests that hung while Postgres was frozen; they now get an answer within 3 s.
 
 ## Phase 7: Ship it
 
