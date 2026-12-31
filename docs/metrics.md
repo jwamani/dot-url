@@ -1,5 +1,8 @@
 # Reading the metrics
 
+A short reference. For how Prometheus and Grafana work, and how to diagnose with them, read the
+[full guide](learning/02-prometheus-and-grafana.md).
+
 | View | Use it for | How |
 | --- | --- | --- |
 | Terminal | Before and after comparisons | `make loadtest` prints a breakdown per redirect |
