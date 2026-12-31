@@ -1,6 +1,6 @@
 import logging
 from collections.abc import Sequence
-from time import monotonic
+from time import monotonic, time_ns
 from typing import Any
 
 from redis.asyncio import Redis
@@ -8,7 +8,8 @@ from redis.exceptions import ResponseError
 
 from src.application.interfaces.click_queue import IClickConsumer
 from src.domain.entities.click import Click
-from src.infrastructure.clicks.encoding import FIELD, STREAM, decode
+from src.infrastructure.clicks.encoding import FIELD, STREAM, TRACE_FIELD, decode
+from src.infrastructure.observability.tracing import continue_trace
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +38,8 @@ class RedisClickConsumer(IClickConsumer):
         self._next_takeover = 0.0
         self._entry_ids: list[bytes] = []
         self._clicks: list[Click] = []
+        self._traces: list[str] = []
+        self._read_at = 0
 
     async def prepare(self) -> None:
         """Create the consumer group if needed, starting from the oldest queued click."""
@@ -51,6 +54,12 @@ class RedisClickConsumer(IClickConsumer):
             entries = await self._take_over() or await self._read_new()
             self._entry_ids = [entry_id for entry_id, _ in entries]
             self._clicks = _decode_all(entries)
+            self._traces = [
+                fields[TRACE_FIELD].decode()
+                for _, fields in entries
+                if fields is not None and TRACE_FIELD in fields
+            ]
+            self._read_at = time_ns()
             if self._entry_ids and not self._clicks:
                 await self.acknowledge()
         return self._clicks
@@ -61,7 +70,12 @@ class RedisClickConsumer(IClickConsumer):
             # Acknowledged entries stay in a stream until deleted, and would fill it up.
             pipeline.xdel(STREAM, *self._entry_ids)
             await pipeline.execute()
-        self._entry_ids, self._clicks = [], []
+        # One write serves many visits, so it shows up in the trace of each.
+        for trace in self._traces:
+            continue_trace(
+                "worker store click", trace, self._read_at, {"batch_size": len(self._clicks)}
+            )
+        self._entry_ids, self._clicks, self._traces = [], [], []
 
     async def queue_length(self) -> int:
         return int(await self._redis.xlen(STREAM))
