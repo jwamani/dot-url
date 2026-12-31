@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import PositiveInt, SecretStr
+from pydantic import Field, PositiveInt, SecretStr
 from pydantic_settings import BaseSettings
 
 
@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     # Without it, clicks are stored without any trace of the visitor's address.
     ip_hash_key: SecretStr | None = None
 
+    # Where to send traces, such as http://localhost:4318, and how many of them: 0.01 is 1%.
+    traces_url: str = ""
+    traces_share: float = Field(default=0.01, ge=0, le=1)
     # The worker deletes clicks older than this. The totals of the links keep them.
     click_retention_months: PositiveInt = 12
     # For each address (signups) and each user (everything that needs a key).
