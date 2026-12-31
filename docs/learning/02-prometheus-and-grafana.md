@@ -434,6 +434,9 @@ One symptom, two causes, and the obvious fix helps neither. The real ones are le
 **Predictions to test:** caching the lookup should lower CPU per request for spread traffic and barely
 change the hot link. Moving clicks out of the request should remove `update` from the hot link.
 
+**What happened:** the first prediction was wrong. The cache made spread traffic slower, for reasons
+explained in [the caching lesson](03-caching.md). Writing predictions down is what makes this visible.
+
 ### Traps
 
 - **Durations are recorded when a request ends.** One that is stuck does not appear in the latency graph
