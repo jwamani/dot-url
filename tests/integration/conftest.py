@@ -111,7 +111,7 @@ def user_factory(session_factory: async_sessionmaker[AsyncSession]) -> UserFacto
             return await UserRepository(session).create_user(
                 User(
                     email=f"user_{unique}@example.com",
-                    password="password123!",
+                    password_hash="password123!",
                     api_key_hash=f"hash_{unique}",
                 )
             )
