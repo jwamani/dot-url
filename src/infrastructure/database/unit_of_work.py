@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from src.application.interfaces.unit_of_work import AbstractUnitOfWork
 from src.infrastructure.observability.metrics import Metrics
+from src.infrastructure.repositories.click_repository import ClickRepository
 from src.infrastructure.repositories.link_repository import ShortLinkRepository
 from src.infrastructure.repositories.user_repository import UserRepository
 
@@ -23,6 +24,7 @@ class UnitOfWork(AbstractUnitOfWork):
             await self._session.close()
             raise
         self.links = ShortLinkRepository(self._session)
+        self.clicks = ClickRepository(self._session)
         self.users = UserRepository(self._session)
         return self
 

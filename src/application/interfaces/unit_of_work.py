@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
 from types import TracebackType
 
+from src.application.interfaces.click_repository import IClickRepository
 from src.application.interfaces.link_repository import IShortLinkRepository
 from src.application.interfaces.user_repository import IUserRepository
 
@@ -8,6 +9,7 @@ from src.application.interfaces.user_repository import IUserRepository
 class AbstractUnitOfWork(ABC):
     users: "IUserRepository"
     links: "IShortLinkRepository"
+    clicks: "IClickRepository"
 
     @abstractmethod
     async def __aenter__(self) -> "AbstractUnitOfWork": ...
