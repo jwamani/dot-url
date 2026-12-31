@@ -1,11 +1,6 @@
 from dependency_injector import containers, providers
 
-from src.application.use_cases import (
-    CreateShortLink,
-    GetLinkStats,
-    ResolveShortLink,
-    CreateUser
-)
+from src.application.use_cases import CreateShortLink, CreateUser, GetLinkStats, ResolveShortLink
 from src.infrastructure.config import Settings
 from src.infrastructure.database.connection import create_engine, create_session_factory
 from src.infrastructure.database.unit_of_work import UnitOfWork
@@ -18,9 +13,7 @@ class Container(containers.DeclarativeContainer):
 
     engine = providers.Singleton(create_engine, config.provided.db_url)
 
-    session_factory = providers.Singleton(
-        create_session_factory, engine=engine
-    )
+    session_factory = providers.Singleton(create_session_factory, engine=engine)
 
     uow = providers.Factory(
         UnitOfWork,
@@ -28,7 +21,7 @@ class Container(containers.DeclarativeContainer):
     )
 
     id_generator = providers.Singleton(NanoidIdGenerator)
-    api_key_generator = providers.Singleton(APIKeyGen) 
+    api_key_generator = providers.Singleton(APIKeyGen)
 
     create_short_link = providers.Factory(
         CreateShortLink,
@@ -45,9 +38,5 @@ class Container(containers.DeclarativeContainer):
         GetLinkStats,
         uow=uow,
     )
-    
-    create_user = providers.Factory(
-        CreateUser,
-        uow=uow,
-        api_key_generator=api_key_generator
-    )
+
+    create_user = providers.Factory(CreateUser, uow=uow, api_key_generator=api_key_generator)
