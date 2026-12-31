@@ -100,7 +100,9 @@ smaller change than that proves nothing without more runs. Compare Phase 2 with 
 *Learn: metrics, tracing, service-level objectives.*
 
 - [ ] Structured logs with request IDs and no secrets
-- [ ] Prometheus metrics: rate, errors, latency, pool use, cache hits, queue lag
+- [x] Prometheus metrics for requests, database operations and the pool, with a Grafana dashboard
+  ([guide](docs/metrics.md)), done early so that the other phases can be measured
+- [ ] Metrics for cache hits and queue lag, added along with those features
 - [ ] OpenTelemetry traces from request to database and worker
 - [ ] Objectives for redirect latency and availability, with a dashboard
 
