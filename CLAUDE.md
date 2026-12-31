@@ -11,6 +11,7 @@ A URL shortener built to learn FastAPI and backend engineering, including behavi
 - `make loadtest`: redirect throughput and time per operation; run it with nothing else busy
 - `make overload`: what visitors get beyond the limits, and while Postgres or Redis hangs
 - `make metrics-up`: Prometheus and Grafana at localhost:3001 (see `docs/metrics.md`)
+- `make tracing-up`: the containers plus traces at localhost:16686; `make slo-test`: check the alert rules
 - `make stack-up`, `make stack-test`: the whole service in containers at localhost:8080, and a check of it
   (see `docs/deployment.md`)
 - `make backup`, `make backup-test`, `make restore BACKUP=latest`: see `docs/backups.md`
@@ -56,6 +57,8 @@ interfaces in `application/interfaces`, and `container.py` wires them together.
 
 - Never store or log plaintext passwords or API keys.
 - Identity comes from the authenticated key, never from the request body.
+- Logs hold no emails, addresses, link codes or query values. Request ids and trace ids are ours, never
+  the visitor's.
 - Error responses never include exception text, SQL or stack traces.
 
 ## Tests
@@ -64,6 +67,7 @@ interfaces in `application/interfaces`, and `container.py` wires them together.
 - Unit tests use the fakes. Anything depending on locking, constraints or concurrency runs on Postgres.
 - Performance claims need before and after numbers from the same machine and workload. Check that
   every response was the expected one before trusting a benchmark.
+- An improvement goes into `docs/before-and-after.md`: old code from git, principle, new code, numbers.
 - New operations that wait on something (cache, queue, network) report a duration metric.
 
 ## Commits

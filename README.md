@@ -9,6 +9,8 @@ sample url format will be; <https://do.t/jykwb>
 
 how it all fits together, with drawings: [architecture](docs/architecture.md).
 
+what was slow or wrong, the old code, the principle and the new code: [before and after](docs/before-and-after.md).
+
 ## components
 
 1. API
