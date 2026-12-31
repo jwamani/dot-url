@@ -29,6 +29,11 @@ def main(base_url: str) -> None:
             if (visit.status_code, visit.headers.get("location")) != (302, TARGET):
                 raise SystemExit(f"Wrong redirect: {visit.status_code} {visit.headers}")
 
+        listed = client.get("/api/link", headers=owner)
+        listed.raise_for_status()
+        if [item["short_code"] for item in listed.json()["links"]] != [code]:
+            raise SystemExit(f"Wrong list of links: {listed.text}")
+
         # The worker counts them a moment later.
         clicks, deadline = 0, time.monotonic() + 15
         while clicks < VISITS and time.monotonic() < deadline:

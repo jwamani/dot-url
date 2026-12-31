@@ -105,3 +105,36 @@ async def test_redirect_expired_returns_410(
 @pytest.mark.parametrize("code", ["%00", "a" * 500, "sp%20ace", "%F0%9F%98%80"])
 async def test_impossible_codes_return_404(api_client: httpx.AsyncClient, code: str) -> None:
     assert (await api_client.get(f"/api/{code}")).status_code == 404
+
+
+async def test_links_are_listed_in_pages(api_client: httpx.AsyncClient) -> None:
+    owner = await _sign_up(api_client, "owner@example.com")
+    other = await _sign_up(api_client, "other@example.com")
+    created = []
+    for _ in range(3):
+        response = await api_client.post("/api/link", json=LANDING, headers=owner)
+        created.append(response.json()["short_code"])
+
+    first = (await api_client.get("/api/link?limit=2", headers=owner)).json()
+    # A link added meanwhile must not push others onto the next page a second time.
+    await api_client.post("/api/link", json=LANDING, headers=owner)
+    query = {"limit": 2, "cursor": first["next_cursor"]}
+    second = (await api_client.get("/api/link", params=query, headers=owner)).json()
+
+    assert [link["short_code"] for link in first["links"]] == [created[2], created[1]]
+    assert [link["short_code"] for link in second["links"]] == [created[0]]
+    assert second["next_cursor"] is None
+    assert (await api_client.get("/api/link", headers=other)).json() == {
+        "links": [],
+        "next_cursor": None,
+    }
+
+
+async def test_listing_needs_a_key_and_valid_parameters(api_client: httpx.AsyncClient) -> None:
+    owner = await _sign_up(api_client, "owner@example.com")
+
+    assert (await api_client.get("/api/link")).status_code == 401
+    assert (await api_client.get("/api/link?limit=101", headers=owner)).status_code == 422
+    wrong = await api_client.get("/api/link?cursor=nonsense", headers=owner)
+    assert wrong.status_code == 400
+    assert wrong.json()["error"]["code"] == "invalid_cursor"
