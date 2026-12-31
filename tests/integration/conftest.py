@@ -32,6 +32,9 @@ from src.domain.entities.short_link import ShortLink
 from src.domain.entities.user import User
 from src.infrastructure.cache.connection import create_redis
 from src.infrastructure.clicks.redis_click_consumer import RedisClickConsumer
+from src.infrastructure.database.unit_of_work import UnitOfWork
+from src.infrastructure.limits.bulkhead import Bulkhead
+from src.infrastructure.observability.metrics import Metrics
 from src.infrastructure.repositories.link_repository import ShortLinkRepository
 from src.infrastructure.repositories.user_repository import UserRepository
 
@@ -40,6 +43,11 @@ UserFactory = Callable[[], Awaitable[User]]
 
 class LinkFactory(Protocol):
     async def __call__(self, expires_at: datetime | None = None) -> ShortLink: ...
+
+
+def unit_of_work(sessions: Callable[[], AsyncSession], metrics: Metrics) -> UnitOfWork:
+    bulkhead = Bulkhead("database", metrics, running=15, waiting=35, max_wait=1)
+    return UnitOfWork(sessions, metrics, bulkhead)
 
 
 def _override_setting(env: pytest.MonkeyPatch, name: str, value: str) -> None:
@@ -105,8 +113,16 @@ async def db_cleanup(db_engine: AsyncEngine) -> AsyncIterator[None]:
 
 
 @pytest.fixture
+async def empty_redis(redis_url: str) -> None:
+    """Forget cached links, queued clicks and used-up rate limits of earlier tests."""
+    redis = create_redis(redis_url, timeout=5)
+    await redis.flushdb()
+    await redis.aclose()
+
+
+@pytest.fixture
 async def write_clicks(
-    app: FastAPI, redis_url: str
+    app: FastAPI, redis_url: str, empty_redis: None
 ) -> AsyncIterator[Callable[[], Awaitable[None]]]:
     """Do the click worker's job until the queue is empty."""
     from src.main import container
@@ -125,7 +141,7 @@ async def write_clicks(
 
 
 @pytest.fixture
-async def api_client(app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
+async def api_client(app: FastAPI, empty_redis: None) -> AsyncIterator[httpx.AsyncClient]:
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         yield client

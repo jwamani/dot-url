@@ -20,7 +20,7 @@ from src.infrastructure.clicks.redis_click_queue import RedisClickQueue
 from src.infrastructure.database.unit_of_work import UnitOfWork
 from src.infrastructure.observability.metrics import Metrics
 from src.worker import write_until_stopped
-from tests.integration.conftest import LinkFactory
+from tests.integration.conftest import LinkFactory, unit_of_work
 
 UowFactory = Callable[[], UnitOfWork]
 
@@ -36,7 +36,7 @@ async def redis(redis_url: str) -> AsyncIterator[Redis]:
 
 @pytest.fixture
 def new_uow(session_factory: async_sessionmaker[AsyncSession]) -> UowFactory:
-    return lambda: UnitOfWork(session_factory, Metrics())
+    return lambda: unit_of_work(session_factory, Metrics())
 
 
 @pytest.fixture
