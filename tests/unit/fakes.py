@@ -4,13 +4,21 @@ These stand in for the repository and generator abstractions so use cases can
 be exercised without a database or network access.
 """
 
-from uuid import uuid4
+from types import TracebackType
+from uuid import UUID, uuid4
 
+from src.application.interfaces import (
+    AbstractUnitOfWork,
+    IApiKeyGenRepository,
+    IShortLinkRepository,
+    IUserRepository,
+)
+from src.application.interfaces.id_gen_repository import AbstractIdGenerator
 from src.domain.entities.short_link import ShortLink
 from src.domain.entities.user import User
 
 
-class FakeShortLinkRepository:
+class FakeShortLinkRepository(IShortLinkRepository):
     def __init__(self, links: list[ShortLink] | None = None) -> None:
         self._by_code = {link.short_code: link for link in links or []}
 
@@ -22,7 +30,7 @@ class FakeShortLinkRepository:
     async def get_by_code(self, code: str) -> ShortLink | None:
         return self._by_code.get(code)
 
-    async def get_by_user(self, user_id):
+    async def get_by_user(self, user_id: UUID) -> list[ShortLink]:
         return [link for link in self._by_code.values() if link.user_id == user_id]
 
     async def delete_link(self, code: str) -> None:
@@ -34,7 +42,7 @@ class FakeShortLinkRepository:
             link.increment_clicks()
 
 
-class FakeUserRepository:
+class FakeUserRepository(IUserRepository):
     def __init__(self, users: list[User] | None = None) -> None:
         self._by_email = {user.email: user for user in users or []}
         self._rows = list(users or [])
@@ -48,13 +56,11 @@ class FakeUserRepository:
     async def get_user_by_email(self, email: str) -> User | None:
         return self._by_email.get(email)
 
-    async def get_user_by_id(self, user_id):
+    async def get_user_by_id(self, user_id: UUID) -> User | None:
         return next((user for user in self._rows if user.id == user_id), None)
 
     async def get_user_by_api_key(self, api_key: str) -> User | None:
-        return next(
-            (user for user in self._rows if user.api_key_hash == api_key), None
-        )
+        return next((user for user in self._rows if user.api_key_hash == api_key), None)
 
     async def update_user(self, user: User) -> User:
         for index, existing in enumerate(self._rows):
@@ -67,7 +73,7 @@ class FakeUserRepository:
         return list(self._rows)
 
 
-class FakeUnitOfWork:
+class FakeUnitOfWork(AbstractUnitOfWork):
     def __init__(
         self,
         links: FakeShortLinkRepository | None = None,
@@ -79,7 +85,12 @@ class FakeUnitOfWork:
     async def __aenter__(self) -> "FakeUnitOfWork":
         return self
 
-    async def __aexit__(self, exc_type, exc, traceback) -> None:
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
         return None
 
     async def commit(self) -> None:
@@ -89,7 +100,7 @@ class FakeUnitOfWork:
         return None
 
 
-class FakeIdGenerator:
+class FakeIdGenerator(AbstractIdGenerator):
     def __init__(self, code: str = "abc123") -> None:
         self._code = code
 
@@ -97,7 +108,7 @@ class FakeIdGenerator:
         return self._code
 
 
-class FakeApiKeyGen:
+class FakeApiKeyGen(IApiKeyGenRepository):
     key = "sk_test_key"
 
     def generate(self, length: int = 32) -> str:
