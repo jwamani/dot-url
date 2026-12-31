@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import PositiveInt, SecretStr
 from pydantic_settings import BaseSettings
 
 
@@ -13,6 +13,10 @@ class Settings(BaseSettings):
     worker_metrics_port: int = 9466
     # Without it, clicks are stored without any trace of the visitor's address.
     ip_hash_key: SecretStr | None = None
+
+    # For each address (signups) and each user (everything that needs a key).
+    signups_per_hour: PositiveInt = 10
+    api_calls_per_minute: PositiveInt = 120
 
     environment: Literal["development", "production"] = "development"
 
