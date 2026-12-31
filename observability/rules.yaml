@@ -1,4 +1,4 @@
-# Objectives over 30 days, and alerts on how fast they are being missed. See docs/objectives.md.
+# Objectives over 30 days, and alerts on how fast they are being missed. See docs/learning/07-visibility.md.
 groups:
   # The share of requests that missed the objective, for each length of time that we look back.
   - name: misses
