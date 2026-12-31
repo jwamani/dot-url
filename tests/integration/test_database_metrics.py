@@ -1,13 +1,19 @@
 """The database metrics must match what a use case really does."""
 
+import asyncio
 from collections.abc import AsyncIterator
 
 import pytest
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from src.application.link_lookup import LinkLookup
 from src.application.use_cases.resolve_short_link import ResolveShortLink
-from src.infrastructure.database.connection import create_engine, create_session_factory
+from src.infrastructure.database.connection import (
+    CONNECTIONS,
+    create_engine,
+    create_session_factory,
+)
 from src.infrastructure.database.unit_of_work import UnitOfWork
 from src.infrastructure.observability.metrics import Metrics
 from tests.integration.conftest import LinkFactory
@@ -62,3 +68,18 @@ async def test_pool_reports_connections_in_use(
         assert connections("in_use") == 1
     assert connections("in_use") == 0
     assert connections("idle") == 1
+
+
+async def test_connections_are_reused_when_load_varies(
+    observed_engine: AsyncEngine, metrics: Metrics
+) -> None:
+    """Opening a connection is expensive, so a burst must not close and reopen them."""
+
+    async def query() -> None:
+        async with observed_engine.connect() as connection:
+            await connection.execute(text("SELECT 1"))
+
+    for _ in range(5):
+        await asyncio.gather(*(query() for _ in range(CONNECTIONS)))
+
+    assert metrics.registry.get_sample_value("db_connections_opened_total") == CONNECTIONS

@@ -8,8 +8,7 @@ from sqlalchemy.ext.asyncio import (
 from src.infrastructure.observability.database import observe_pool, observe_queries
 from src.infrastructure.observability.metrics import Metrics
 
-POOL_SIZE = 5
-MAX_OVERFLOW = 10
+CONNECTIONS = 15
 
 
 def create_engine(db_url: str, metrics: Metrics) -> AsyncEngine:
@@ -17,11 +16,13 @@ def create_engine(db_url: str, metrics: Metrics) -> AsyncEngine:
         db_url,
         pool_pre_ping=True,
         pool_recycle=3600,
-        pool_size=POOL_SIZE,
-        max_overflow=MAX_OVERFLOW,
+        pool_size=CONNECTIONS,
+        # Temporary connections are closed after use, and reopening them means logging in again:
+        # it used 28% of our CPU.
+        max_overflow=0,
     )
     observe_queries(engine, metrics)
-    observe_pool(engine, metrics, limit=POOL_SIZE + MAX_OVERFLOW)
+    observe_pool(engine, metrics, limit=CONNECTIONS)
     return engine
 
 
