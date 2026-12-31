@@ -328,7 +328,7 @@
         },
         {
           "refId": "B",
-          "expr": "max(db_pool_connections_limit{app=~\"$app\"})",
+          "expr": "sum(db_pool_connections_limit{app=~\"$app\"})",
           "legendFormat": "limit"
         }
       ]
