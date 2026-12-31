@@ -10,7 +10,7 @@ class ResolveShortLink:
     async def execute(self, code: str) -> ShortLink:
         async with self._uow as uow:
             link = await uow.links.get_by_code(code)
-            if link is None:
+            if link is None or not link.is_active:
                 raise LinkNotFoundError(f"Link '{code}' not found")
             if link.is_expired():
                 raise LinkExpiredError(f"Link '{code}' has expired")

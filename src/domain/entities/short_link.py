@@ -14,6 +14,7 @@ class ShortLink:
         created_at: datetime | None,
         expires_at: datetime | None = None,
         id: UUID | None = None,
+        is_active: bool = True,
     ) -> None:
         self.id = id
         self.user_id = user_id
@@ -22,6 +23,7 @@ class ShortLink:
         self.click_count = click_count
         self.created_at = created_at or datetime.now(UTC)
         self.expires_at = expires_at
+        self.is_active = is_active
 
     def is_expired(self) -> bool:
         if self.expires_at is None:
