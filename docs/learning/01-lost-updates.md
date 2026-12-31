@@ -88,7 +88,7 @@ Repeat with `SET n = n + 1` and the answer is 7.
 
 The counter is now right, but it is still one row. Every click on a link has to take the same lock,
 so clicks on a popular link queue up behind each other however many workers there are. Adding
-hardware does not help. Phase 3 moves counting out of the request for that reason.
+hardware does not help. Phase 3 [moves counting out of the request](04-click-pipeline.md) for that reason.
 
 ## Check yourself
 
