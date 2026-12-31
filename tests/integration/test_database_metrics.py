@@ -17,7 +17,7 @@ from src.infrastructure.database.connection import (
 )
 from src.infrastructure.database.unit_of_work import UnitOfWork
 from src.infrastructure.observability.metrics import Metrics
-from tests.integration.conftest import LinkFactory
+from tests.integration.conftest import LinkFactory, unit_of_work
 from tests.unit.fakes import FakeClickQueue, FakeLinkCache
 
 
@@ -28,7 +28,7 @@ def metrics() -> Metrics:
 
 @pytest.fixture
 async def observed_engine(database_url: str, metrics: Metrics) -> AsyncIterator[AsyncEngine]:
-    engine = create_engine(database_url, metrics)
+    engine = create_engine(database_url, metrics, query_timeout=5)
     yield engine
     await engine.dispose()
 
@@ -39,7 +39,7 @@ async def test_a_cached_redirect_does_not_use_the_database(
     sessions = create_session_factory(observed_engine)
 
     def new_uow() -> UnitOfWork:
-        return UnitOfWork(sessions, metrics)
+        return unit_of_work(sessions, metrics)
 
     recorder = ClickRecorder(FakeClickQueue(), new_uow, ip_hash_key=None)
     resolve = ResolveShortLink(LinkLookup(new_uow, FakeLinkCache()), recorder)
