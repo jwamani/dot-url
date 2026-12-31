@@ -22,11 +22,13 @@ class UnitOfWork(AbstractUnitOfWork):
         exc: BaseException | None,
         traceback: TracebackType | None,
     ) -> None:
-        if exc_type is not None:
-            await self.rollback()
-        else:
-            await self.commit()
-        await self._session.close()
+        try:
+            if exc_type is not None:
+                await self.rollback()
+            else:
+                await self.commit()
+        finally:
+            await self._session.close()
 
     async def commit(self) -> None:
         await self._session.commit()
