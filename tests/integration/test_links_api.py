@@ -1,5 +1,6 @@
 """Integration tests for the short-link HTTP API."""
 
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 
 import httpx
@@ -19,7 +20,9 @@ async def _sign_up(client: httpx.AsyncClient, email: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {resp.json()['api_key']}"}
 
 
-async def test_created_link_belongs_to_the_key_owner(api_client: httpx.AsyncClient) -> None:
+async def test_created_link_belongs_to_the_key_owner(
+    api_client: httpx.AsyncClient, write_clicks: Callable[[], Awaitable[None]]
+) -> None:
     owner = await _sign_up(api_client, "owner@example.com")
 
     created = await api_client.post("/api/link", json=LANDING, headers=owner)
@@ -32,6 +35,7 @@ async def test_created_link_belongs_to_the_key_owner(api_client: httpx.AsyncClie
     assert redirect.status_code == 302
     assert redirect.headers["location"] == LANDING["original_url"]
 
+    await write_clicks()
     stats = await api_client.get(f"/api/{code}/stats", headers=owner)
     assert stats.status_code == 200
     assert stats.json()["short_code"] == code

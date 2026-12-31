@@ -27,8 +27,11 @@ from testcontainers.community.postgres import PostgresContainer
 from testcontainers.community.redis import RedisContainer
 
 from alembic import command
+from src.application.click_writer import ClickWriter
 from src.domain.entities.short_link import ShortLink
 from src.domain.entities.user import User
+from src.infrastructure.cache.connection import create_redis
+from src.infrastructure.clicks.redis_click_consumer import RedisClickConsumer
 from src.infrastructure.repositories.link_repository import ShortLinkRepository
 from src.infrastructure.repositories.user_repository import UserRepository
 
@@ -99,6 +102,26 @@ async def db_cleanup(db_engine: AsyncEngine) -> AsyncIterator[None]:
     yield
     async with db_engine.begin() as conn:
         await conn.execute(text("TRUNCATE users, short_links, link_clicks"))
+
+
+@pytest.fixture
+async def write_clicks(
+    app: FastAPI, redis_url: str
+) -> AsyncIterator[Callable[[], Awaitable[None]]]:
+    """Do the click worker's job until the queue is empty."""
+    from src.main import container
+
+    redis = create_redis(redis_url, timeout=5)
+    consumer = RedisClickConsumer(redis, name="test")
+    await consumer.prepare()
+    writer = ClickWriter(consumer, container.uow)
+
+    async def write_all() -> None:
+        while await consumer.queue_length():
+            await writer.write_batch()
+
+    yield write_all
+    await redis.aclose()
 
 
 @pytest.fixture
