@@ -53,8 +53,8 @@ Removing the click write from the request, as an experiment, gives:
 | One hot link | about 300 | 3,024 |
 
 With the click gone, a cache hit does not touch Postgres at all. That is the best Phase 3 could reach;
-its queue will cost something too. The two changes only pay off together. Until then this version is
-slower, so they should be released together.
+its queue costs something too. The two changes only pay off together, and
+[with the queue](04-click-pipeline.md) they did: 613, 1,896 and 2,203.
 
 ## How it works
 
@@ -109,8 +109,8 @@ the freeze 44 requests waited for a timeout, and 1,708 skipped Redis.
 ### Memory is bounded
 
 Expiry alone is not a limit: many different codes can arrive within 30 seconds. Run Redis with `maxmemory`
-and the `allkeys-lru` policy, so that it drops the least recently used entries when full. The load test does
-this. Without a policy, a full Redis refuses writes.
+and the `volatile-lru` policy, so that it drops the least recently used links when full, but never the
+[click queue](04-click-pipeline.md), which does not expire. The load test does this. Without a policy, a full Redis refuses writes.
 
 ## Watching it
 

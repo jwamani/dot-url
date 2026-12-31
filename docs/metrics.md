@@ -7,7 +7,7 @@ A short reference. For how Prometheus and Grafana work, and how to diagnose with
 | --- | --- | --- |
 | Terminal | Before and after comparisons | `make loadtest` prints a breakdown per redirect |
 | Grafana | Watching the service over time | `make metrics-up`, then <http://localhost:3001> |
-| Raw | Checking that a metric exists | `curl localhost:9464/metrics` while the app runs |
+| Raw | Checking that a metric exists | `curl localhost:9464/metrics` while the app runs, 9466 for the worker |
 
 Grafana shows the development server and load tests; choose with the `app` menu. Stop it with
 `make metrics-down`, which keeps the history. It needs Docker on Linux.
@@ -23,7 +23,10 @@ Grafana shows the development server and load tests; choose with the `app` menu.
 | `db_pool_connections_limit` | Most connections the pool will open (15) |
 | `db_connections_opened_total` | Connections opened; should stop growing after startup |
 | `cache_lookups_total` | Cache lookups, by `result` ([meanings](learning/03-caching.md#watching-it)) |
-| `cache_operation_duration_seconds` | Time per cache operation, `get` or `set` |
+| `cache_operation_duration_seconds` | Time per Redis operation: `get`, `set` or `queue_click` |
+| `clicks_queued_total` | Clicks offered to the queue, by `result`; anything but `queued` went to Postgres |
+| `clicks_written_total` | Clicks that the worker stored |
+| `click_queue_length` | Clicks waiting, as reported by the worker |
 | `process_cpu_seconds_total` | CPU time used; its rate is the number of cores in use |
 
 | `operation` | What it covers |
