@@ -3,6 +3,7 @@
 from uuid import uuid4
 
 from src.application.click_recorder import ClickRecorder, Visitor
+from src.domain.exceptions.limit_exceptions import ServiceUnavailableError
 from tests.unit.fakes import FakeClickQueue, FakeClickRepository, FakeUnitOfWork
 
 
@@ -50,3 +51,10 @@ async def test_user_agent_always_fits_the_database() -> None:
     assert user_agent is not None
     assert user_agent.startswith("abc")
     assert len(user_agent) == 255
+
+
+async def test_visitor_is_not_refused_when_a_click_cannot_be_kept() -> None:
+    def unavailable() -> FakeUnitOfWork:
+        raise ServiceUnavailableError
+
+    await ClickRecorder(FakeClickQueue(accepts=False), unavailable, None).record(uuid4(), Visitor())

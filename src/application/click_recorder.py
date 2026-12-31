@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -8,6 +9,9 @@ from uuid import UUID, uuid4
 from src.application.interfaces.click_queue import IClickQueue
 from src.application.interfaces.unit_of_work import AbstractUnitOfWork
 from src.domain.entities.click import Click
+from src.domain.exceptions.limit_exceptions import ServiceUnavailableError
+
+logger = logging.getLogger(__name__)
 
 MAX_USER_AGENT_LENGTH = 255
 
@@ -43,9 +47,13 @@ class ClickRecorder:
             return
         # The queue may have taken the click and failed to say so. Storing it here as well is
         # safe, because the database keeps only one click per id.
-        async with self._uow_factory() as uow:
-            await uow.clicks.record([click])
-            await uow.commit()
+        try:
+            async with self._uow_factory() as uow:
+                await uow.clicks.record([click])
+                await uow.commit()
+        except ServiceUnavailableError:
+            # Nowhere left to keep it. The visitor matters more than our statistics.
+            logger.warning("Lost a click on link %s: queue and database unavailable", link_id)
 
     def _hash_ip(self, ip: str | None) -> str | None:
         # There are few enough IP addresses to try them all, so an unkeyed hash could be
