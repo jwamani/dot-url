@@ -5,6 +5,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.application.interfaces.link_repository import IShortLinkRepository
+from src.domain.entities.link_target import LinkTarget
 from src.domain.entities.short_link import ShortLink
 from src.domain.exceptions.link_exceptions import LinkAlreadyExistsError
 from src.infrastructure.models.short_link import ShortLink as ShortLinkModel
@@ -55,6 +56,15 @@ class ShortLinkRepository(IShortLinkRepository):
         if model is None:
             return None
         return _to_entity(model)
+
+    async def get_target(self, code: str) -> LinkTarget | None:
+        result = await self._session.execute(
+            select(ShortLinkModel.original_url, ShortLinkModel.expires_at).where(
+                ShortLinkModel.short_code == code, ShortLinkModel.is_active
+            )
+        )
+        row = result.one_or_none()
+        return None if row is None else LinkTarget(row.original_url, row.expires_at)
 
     async def get_by_user(self, user_id: UUID) -> list[ShortLink]:
         result = await self._session.execute(
