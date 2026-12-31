@@ -16,14 +16,18 @@ class LinkClick(Base):
         ForeignKey("short_links.id", ondelete="CASCADE"),
         nullable=False,
     )
-    clicked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Part of the key because it decides the partition. A repeated click carries the same time.
+    clicked_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), primary_key=True, server_default=func.now()
+    )
     # Optional analytics
     ip_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     country: Mapped[str | None] = mapped_column(String(2), nullable=True)  # "US", "GB"
     user_agent: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     __table_args__ = (
-        Index("ix_link_clicks_clicked_at", "clicked_at"),
-        # Composite for "clicks per link over time" queries
+        # Deleting a link has to find its clicks. Also serves the clicks of a link over time.
         Index("ix_link_clicks_link_time", "link_id", "clicked_at"),
+        # One partition per month; see clicks/partitions.py
+        {"postgresql_partition_by": "RANGE (clicked_at)"},
     )
