@@ -1,5 +1,6 @@
 from dependency_injector import containers, providers
 
+from src.application.click_recorder import ClickRecorder
 from src.application.link_lookup import LinkLookup
 from src.application.use_cases import (
     AuthenticateUser,
@@ -11,6 +12,7 @@ from src.application.use_cases import (
 from src.infrastructure.cache.circuit_breaker import CircuitBreaker
 from src.infrastructure.cache.connection import create_redis
 from src.infrastructure.cache.redis_link_cache import RedisLinkCache
+from src.infrastructure.clicks.redis_click_queue import RedisClickQueue
 from src.infrastructure.config import Settings
 from src.infrastructure.database.connection import create_engine, create_session_factory
 from src.infrastructure.database.unit_of_work import UnitOfWork
@@ -41,6 +43,16 @@ class Container(containers.DeclarativeContainer):
     )
     link_lookup = providers.Singleton(LinkLookup, uow_factory=uow.provider, cache=link_cache)
 
+    click_queue = providers.Singleton(
+        RedisClickQueue, redis=redis, metrics=metrics, breaker=circuit_breaker
+    )
+    click_recorder = providers.Singleton(
+        ClickRecorder,
+        queue=click_queue,
+        uow_factory=uow.provider,
+        ip_hash_key=config.provided.ip_hash_key_value,
+    )
+
     id_generator = providers.Singleton(NanoidIdGenerator)
     api_key_generator = providers.Singleton(APIKeyGen, environment=config.provided.environment)
     password_hasher = providers.Singleton(Argon2PasswordHasher)
@@ -54,8 +66,8 @@ class Container(containers.DeclarativeContainer):
 
     resolve_short_link = providers.Factory(
         ResolveShortLink,
-        uow=uow,
         lookup=link_lookup,
+        recorder=click_recorder,
     )
 
     get_link_stats = providers.Factory(
