@@ -18,6 +18,19 @@ The hot link **lost 93% of its clicks**, fixed in Phase 1. `increment_clicks` re
 wrote it back, so concurrent requests overwrote each other. A small excess, as in the first row, is
 normal: those requests were still in flight when the timer stopped.
 
+### After Phase 1
+
+Old and new code on the same idle laptop, two runs each in the order old, new, new, old. Both runs
+are shown because the spread between them matters.
+
+| Workload | Before: requests/s | After: requests/s | Before: clicks kept | After: clicks kept |
+| --- | --- | --- | --- | --- |
+| Spread over all links | 541, 524 | 479, 549 | all | all |
+| One hot link | 319, 408 | 375, 330 | 7%, 8% | all |
+
+Counting correctly has no measurable cost. Identical code varies by up to 28% between runs, so a
+smaller change than that proves nothing without more runs. Compare Phase 2 with the "after" columns.
+
 ## Phase 0: Green baseline
 
 *Learn: strict typing, quality gates, trustworthy tests.*
