@@ -23,7 +23,6 @@ class LinkClick(Base):
     user_agent: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     __table_args__ = (
-        Index("ix_link_clicks_link_id", "link_id"),
         Index("ix_link_clicks_clicked_at", "clicked_at"),
         # Composite for "clicks per link over time" queries
         Index("ix_link_clicks_link_time", "link_id", "clicked_at"),
