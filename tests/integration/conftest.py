@@ -16,7 +16,7 @@ import pytest
 from alembic.config import Config
 from dependency_injector import providers
 from fastapi import FastAPI
-from sqlalchemy import text
+from sqlalchemy import create_engine, make_url, text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -79,6 +79,21 @@ def database_url() -> Iterator[str]:
         _override_setting(env, "DB_URL", url)
         command.upgrade(Config("alembic.ini"), "head")
         yield url
+
+
+@pytest.fixture
+def empty_database_url(database_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
+    """A second database, so that the shared one keeps its schema."""
+    server = make_url(database_url).set(drivername="postgresql+psycopg2")
+    admin = create_engine(server, isolation_level="AUTOCOMMIT")
+    with admin.connect() as conn:
+        conn.execute(text("CREATE DATABASE migration_test"))
+    url = server.set(database="migration_test").render_as_string(hide_password=False)
+    monkeypatch.setenv("DB_URL", url)
+    yield url
+    with admin.connect() as conn:
+        conn.execute(text("DROP DATABASE migration_test WITH (FORCE)"))
+    admin.dispose()
 
 
 @pytest.fixture(scope="session")
