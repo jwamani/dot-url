@@ -12,7 +12,7 @@ how it all fits together, with drawings: [architecture](docs/architecture.md).
 ## components
 
 1. API
-sign up with post /api/users, shorten with post /api/link, visit get /api/{code}, count with get /api/{code}/stats
+sign up with post /api/users, shorten with post /api/link, list with get /api/link, visit get /api/{code}, count with get /api/{code}/stats
 
 2. Database
 postgres instance stores mapping btn short code and actual url.

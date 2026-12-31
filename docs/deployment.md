@@ -78,7 +78,8 @@ its unfinished requests to another one, so a few visits may be counted twice.
 2. Install Docker, clone the repository, and run `make deploy/.env`.
 3. In `deploy/.env`, set `SITE_ADDRESS=your.domain`, `HTTP_PORT=80` and `HTTPS_PORT=443`.
 4. Run `make stack-up`. Caddy gets a certificate and renews it by itself.
-5. To update: `git pull`, then `make stack-up`.
+5. To update: `make backup`, `git pull`, then `make stack-up`. The migration runs while the old version still
+   answers, so it must not break it. If the old worker cannot write for a moment, its clicks wait in the queue.
 
 ## Not solved yet
 
