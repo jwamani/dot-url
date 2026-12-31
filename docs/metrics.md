@@ -1,5 +1,8 @@
 # Reading the metrics
 
+Metrics say how many and how fast. For a single request, use logs and traces, and to decide whether a problem is bad
+enough to act, use the objectives: [seeing what happens](learning/07-visibility.md).
+
 A short reference. For how Prometheus and Grafana work, and how to diagnose with them, read the
 [full guide](learning/02-prometheus-and-grafana.md).
 
@@ -7,6 +10,9 @@ A short reference. For how Prometheus and Grafana work, and how to diagnose with
 | --- | --- | --- |
 | Terminal | Before and after comparisons | `make loadtest` prints a breakdown per redirect; `make overload` shows failures |
 | Grafana | Watching the service over time | `make metrics-up`, then <http://localhost:3001> |
+| Error budget | Is the service good enough? | The two panels at the top of the dashboard |
+| Alerts | What needs attention | <http://localhost:9090/alerts>; `make slo-test` checks the rules |
+| Traces | Where one request spent its time | `make tracing-up`, then <http://localhost:16686> |
 | Raw | Checking that a metric exists | `curl localhost:9464/metrics` while the app runs, 9466 for the worker |
 
 Grafana shows the development server and load tests; choose with the `app` menu. Stop it with

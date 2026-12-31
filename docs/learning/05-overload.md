@@ -14,7 +14,7 @@ One process. Clients wait a second after a refusal, as `Retry-After` asks. Run i
 | New links, 1,000 connections | 396 → 471 | 1,865 → **26 ms** |
 | Popular links during a signup flood | 336 → **737** | 60 → 26 ms |
 | Popular links while Postgres is frozen | 1,221 → 2,234 | 10 → 8 ms |
-| New links while Postgres is frozen | 0 → 0 | no answer → **refused after 1 s** |
+| New links while Postgres is frozen | 0 → 0 | no answer → **refused after 1 s** (see the correction) |
 
 "Typical wait" includes refusals, which are quick. The waits inside the application stayed under 100 ms for 99%
 of answered redirects.
@@ -91,6 +91,13 @@ steadily.
 - `503 Service Unavailable`: **we** are too busy. It is not your fault.
 
 Both have a `Retry-After` header, so that good clients know when to return.
+
+## Correction: some requests still hung
+
+"Refused after 1 s" was true for the *typical* request, which waited in line. The first few held a connection, and kept
+hanging: the database driver waits without a limit when it closes a connection to a frozen server. We found that in
+Phase 6, and now the slowest answer takes about 3 seconds ([before and after](../before-and-after.md#7-frozen-database)).
+The typical wait had hidden it.
 
 ## What this does not solve
 
