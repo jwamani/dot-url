@@ -52,7 +52,7 @@ Nothing is installed on the system. Both run as Docker containers, from images o
 
 ```sh
 docker pull prom/prometheus:v3.17.0
-docker pull grafana/grafana:13.4.1
+docker pull grafana/grafana:13.4.1-slim
 ```
 
 You do not have to run those yourself. `observability/compose.yaml` names the images, and Compose
@@ -73,14 +73,18 @@ To undo everything, history included: `docker compose -f observability/compose.y
 | `grafana/provisioning/dashboards/` | Tells Grafana which folder holds dashboards |
 | `grafana/dashboards/dot-url.json` | The dashboard itself |
 
-Three choices in `compose.yaml` are worth understanding:
+Four choices in `compose.yaml` are worth understanding:
 
 - **Pinned versions.** `latest` could change under you between two runs.
 - **`network_mode: host`.** The application listens on `127.0.0.1`, meaning "this machine only".
   Inside a normal container, `127.0.0.1` is the container itself, so Prometheus could not reach the
   application. Sharing the host's network solves that, on Linux.
-- **A named volume and retention limits.** Containers are disposable, so the history lives in a
+- **Named volumes and retention limits.** Containers are disposable, so the history lives in a
   volume, capped at 30 days or 1 GB, whichever is reached first.
+- **The slim Grafana image.** It takes 838 MB instead of 1.47 GB because it has no data source plugins.
+  We need one, for Prometheus, so the container installs it on the first start and keeps it in a volume.
+  That first start needs the internet and can take a minute or two; later ones take seconds and work
+  offline.
 
 The configuration that connects Prometheus to the application is short:
 
@@ -511,7 +515,7 @@ risks and ship; when it is gone, work on reliability.
 | "Address already in use" at startup | Another copy of the application has port 9464; set `METRICS_PORT` |
 | Target `UP`, graph empty | Was there traffic? Is the time range right? Is the `rate()` window long enough? |
 | Metric missing | Labelled series first appear when that label value is first used |
-| Grafana does not open | `docker logs dot-url-metrics-grafana-1`; is port 3001 taken? |
+| Grafana does not open | `docker logs dot-url-metrics-grafana-1`. On the first start it may still be downloading its plugin. Is port 3001 taken? |
 | Panel shows an error | Run its query at <http://localhost:9090/query>: this separates Grafana from PromQL |
 
 After changing `prometheus.yaml`, restart it:

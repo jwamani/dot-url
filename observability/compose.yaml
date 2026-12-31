@@ -17,9 +17,23 @@ services:
       - prometheus-data:/prometheus
 
   grafana:
-    image: grafana/grafana:13.4.1
+    # The slim image has no data source plugins, so the one we use is installed on the first start.
+    # The volume keeps it: later starts need no network.
+    image: grafana/grafana:13.4.1-slim
     network_mode: host
+    entrypoint:
+      - sh
+      - -ec
+      - |
+        plugins=/var/lib/grafana/plugins
+        if ! grep -qs "\"version\": \"$$PROMETHEUS_PLUGIN_VERSION\"" "$$plugins/prometheus/plugin.json"; then
+          grafana cli --pluginsDir "$$plugins" plugins install prometheus "$$PROMETHEUS_PLUGIN_VERSION"
+        fi
+        exec /run.sh
     environment:
+      PROMETHEUS_PLUGIN_VERSION: 13.3.2
+      # Grafana's own installer always adds about twenty plugins that we do not use.
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
       GF_SERVER_HTTP_ADDR: 127.0.0.1
       GF_SERVER_HTTP_PORT: 3001
       # View-only without a login. Dashboards are changed in the repository, not in the browser.
@@ -33,6 +47,8 @@ services:
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
 
 volumes:
   prometheus-data:
+  grafana-data:
