@@ -20,6 +20,7 @@ from src.infrastructure.clicks.partitions import ClickPartitions
 from src.infrastructure.clicks.redis_click_consumer import BATCH_SIZE, RedisClickConsumer
 from src.infrastructure.observability.metrics import Metrics
 from src.infrastructure.observability.server import metrics_server
+from src.infrastructure.observability.tracing import tracing
 
 logger = logging.getLogger(__name__)
 
@@ -82,10 +83,10 @@ async def write_until_stopped(
 
 
 async def main() -> None:
-    setup_logging()
     container = Container()
     container.query_timeout.override(QUERY_TIMEOUT_SECONDS)
     settings, metrics = container.config(), container.metrics()
+    setup_logging(as_json=settings.environment == "production")
     redis = create_redis(settings.redis_url, timeout=REDIS_TIMEOUT_SECONDS)
     consumer = RedisClickConsumer(redis, name=f"{socket.gethostname()}-{os.getpid()}")
     writer = ClickWriter(consumer, container.uow)
@@ -94,7 +95,10 @@ async def main() -> None:
     for signal_number in (signal.SIGTERM, signal.SIGINT):
         asyncio.get_running_loop().add_signal_handler(signal_number, stop.set)
 
-    with metrics_server(metrics, settings.metrics_host, settings.worker_metrics_port):
+    with (
+        metrics_server(metrics, settings.metrics_host, settings.worker_metrics_port),
+        tracing("dot-url worker", settings.traces_url),
+    ):
         logger.info("Click worker started.")
         await write_until_stopped(writer, consumer, container.click_partitions(), metrics, stop)
     await redis.aclose()

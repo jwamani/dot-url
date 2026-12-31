@@ -8,18 +8,20 @@ from fastapi import FastAPI
 from src.config.logging_conf import setup_logging
 from src.container import Container
 from src.infrastructure.observability.server import metrics_server
+from src.infrastructure.observability.tracing import tracing
 from src.presentation.api.v1 import auth, limits, link, users
 from src.presentation.error_handler import register_exception_handlers
 from src.presentation.health import router as health_router
 from src.presentation.load_shedding import LoadSheddingMiddleware
 from src.presentation.metrics_middleware import MetricsMiddleware
-
-setup_logging()
+from src.presentation.request_context import RequestContextMiddleware
 
 logger = logging.getLogger(__name__)
 
 
 container = Container()
+settings = container.config()
+setup_logging(as_json=settings.environment == "production")
 container.wire(modules=[auth, limits, link, users])
 engine = container.engine()
 metrics = container.metrics()
@@ -27,8 +29,10 @@ metrics = container.metrics()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
-    settings = container.config()
-    with metrics_server(metrics, settings.metrics_host, settings.metrics_port):
+    with (
+        metrics_server(metrics, settings.metrics_host, settings.metrics_port),
+        tracing("dot-url api", settings.traces_url),
+    ):
         logger.info("Application startup complete.")
         yield
     logger.info("Shutting down: Closing database and cache connections...")
@@ -40,9 +44,13 @@ app = FastAPI(lifespan=lifespan)
 
 register_exception_handlers(app)
 app.add_middleware(LoadSheddingMiddleware, refused=metrics.refused)
-# Added last, so it runs first and also sees the refusals.
+# Added later, so they run earlier and also see the refusals.
 app.add_middleware(
     MetricsMiddleware, duration=metrics.http_duration, in_progress=metrics.http_in_progress
+)
+
+app.add_middleware(
+    RequestContextMiddleware, traces_share=settings.traces_share if settings.traces_url else 0
 )
 
 app.include_router(health_router)
