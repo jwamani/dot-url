@@ -1,7 +1,7 @@
-"""Fixtures for tests that run against a real, disposable Postgres.
+"""Fixtures for tests that run against real, disposable Postgres and Redis containers.
 
-The container is migrated with Alembic, so the tests exercise the schema that is
-deployed. It is always a new container: the cleanup below must never be able to
+The database is migrated with Alembic, so the tests exercise the schema that is
+deployed. The containers are always new: the cleanup below must never be able to
 reach a developer's own database.
 """
 
@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 from testcontainers.community.postgres import PostgresContainer
+from testcontainers.community.redis import RedisContainer
 
 from alembic import command
 from src.domain.entities.short_link import ShortLink
@@ -38,6 +39,23 @@ class LinkFactory(Protocol):
     async def __call__(self, expires_at: datetime | None = None) -> ShortLink: ...
 
 
+def _override_setting(env: pytest.MonkeyPatch, name: str, value: str) -> None:
+    # Remove any spelling already set: settings names are case-insensitive.
+    for existing in [key for key in os.environ if key.lower() == name.lower()]:
+        env.delenv(existing)
+    env.setenv(name, value)
+
+
+@pytest.fixture(scope="session")
+def redis_url() -> Iterator[str]:
+    """Start Redis and point the application's settings at it."""
+    container = RedisContainer("redis:8-alpine")
+    with container, pytest.MonkeyPatch.context() as env:
+        url = f"redis://{container.get_container_host_ip()}:{container.get_exposed_port(6379)}/0"
+        _override_setting(env, "REDIS_URL", url)
+        yield url
+
+
 @pytest.fixture(scope="session")
 def database_url() -> Iterator[str]:
     """Start Postgres, point the application's settings at it and migrate it."""
@@ -47,10 +65,7 @@ def database_url() -> Iterator[str]:
     )
     with container, pytest.MonkeyPatch.context() as env:
         url = container.get_connection_url()
-        # Remove any spelling already set: settings names are case-insensitive.
-        for name in [name for name in os.environ if name.lower() == "db_url"]:
-            env.delenv(name)
-        env.setenv("DB_URL", url)
+        _override_setting(env, "DB_URL", url)
         command.upgrade(Config("alembic.ini"), "head")
         yield url
 
@@ -68,8 +83,8 @@ def session_factory(db_engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
 
 
 @pytest.fixture(scope="session")
-def app(session_factory: async_sessionmaker[AsyncSession]) -> Iterator[FastAPI]:
-    """The application, with its sessions bound to the test database."""
+def app(session_factory: async_sessionmaker[AsyncSession], redis_url: str) -> Iterator[FastAPI]:
+    """The application, using the test database and the test cache."""
     # Imported late: src.main reads the settings when it is imported.
     from src.main import app as fastapi_app
     from src.main import container

@@ -4,6 +4,7 @@ These stand in for the repository and generator abstractions so use cases can
 be exercised without a database or network access.
 """
 
+import asyncio
 from types import TracebackType
 from uuid import UUID, uuid4
 
@@ -15,6 +16,8 @@ from src.application.interfaces import (
     IUserRepository,
 )
 from src.application.interfaces.id_gen_repository import AbstractIdGenerator
+from src.application.interfaces.link_cache import CachedLookup, ILinkCache
+from src.domain.entities.link_target import LinkTarget
 from src.domain.entities.short_link import ShortLink
 from src.domain.entities.user import User
 from src.domain.exceptions.link_exceptions import LinkAlreadyExistsError
@@ -24,6 +27,7 @@ from src.domain.exceptions.user_exceptions import EmailAlreadyExistsError
 class FakeShortLinkRepository(IShortLinkRepository):
     def __init__(self, links: list[ShortLink] | None = None) -> None:
         self._by_code = {link.short_code: link for link in links or []}
+        self.target_queries = 0
 
     async def create_link(self, link: ShortLink) -> ShortLink:
         if link.short_code in self._by_code:
@@ -34,6 +38,14 @@ class FakeShortLinkRepository(IShortLinkRepository):
 
     async def get_by_code(self, code: str) -> ShortLink | None:
         return self._by_code.get(code)
+
+    async def get_target(self, code: str) -> LinkTarget | None:
+        self.target_queries += 1
+        await asyncio.sleep(0)  # Like a real query, let other tasks run.
+        link = self._by_code.get(code)
+        if link is None or not link.is_active:
+            return None
+        return LinkTarget(link.original_url, link.expires_at)
 
     async def get_by_user(self, user_id: UUID) -> list[ShortLink]:
         return [link for link in self._by_code.values() if link.user_id == user_id]
@@ -131,3 +143,15 @@ class FakeApiKeyGen(IApiKeyGenRepository):
 class FakePasswordHasher(IPasswordHasher):
     async def hash(self, password: str) -> str:
         return f"hash of {password}"
+
+
+class FakeLinkCache(ILinkCache):
+    def __init__(self) -> None:
+        self.entries: dict[str, CachedLookup] = {}
+
+    async def get(self, code: str) -> CachedLookup | None:
+        return self.entries.get(code)
+
+    async def put(self, code: str, target: LinkTarget | None) -> None:
+        if target is not None or code not in self.entries:
+            self.entries[code] = CachedLookup(target)
