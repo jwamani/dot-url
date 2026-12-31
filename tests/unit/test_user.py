@@ -5,17 +5,11 @@ from datetime import datetime
 from src.domain.entities.user import User
 
 
-def _user(**overrides) -> User:
-    fields = {
-        "email": "test@example.com",
-        "password": "password123",
-        "api_key_hash": "hash123",
-    }
-    fields.update(overrides)
-    return User(**fields)
+def _user() -> User:
+    return User(email="test@example.com", password="password123", api_key_hash="hash123")
 
 
-def test_defaults():
+def test_defaults() -> None:
     user = _user()
     assert user.id is None
     assert user.email == "test@example.com"
@@ -24,22 +18,22 @@ def test_defaults():
     assert isinstance(user.updated_at, datetime)
 
 
-def test_deactivate_flips_active_flag():
+def test_deactivate_flips_active_flag() -> None:
     user = _user()
     user.deactivate()
     assert user.is_active is False
 
 
-def test_generate_api_key_is_unique():
+def test_generate_api_key_is_unique() -> None:
     first = User.generate_api_key()
     second = User.generate_api_key()
     assert isinstance(first, str)
     assert first != second
 
 
-def test_has_permission_defaults_to_false():
+def test_has_permission_defaults_to_false() -> None:
     assert _user().has_permission() is False
 
 
-def test_repr_contains_identity():
+def test_repr_contains_identity() -> None:
     assert "test@example.com" in repr(_user())
