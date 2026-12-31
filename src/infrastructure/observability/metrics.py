@@ -77,6 +77,12 @@ class Metrics:
             registry=self.registry,
         )
 
+        self.refused = Counter(
+            "requests_refused",
+            "Work refused to protect the service, by the limit that was reached",
+            ["reason"],
+            registry=self.registry,
+        )
         self.clicks_queued = Counter(
             "clicks_queued",
             "Clicks offered to the queue, by result: queued, full, error or skipped",
