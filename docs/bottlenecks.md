@@ -10,7 +10,7 @@ Everything known to limit the service, with evidence, so that we choose work by 
 | 1 | [Connections are reopened constantly](#1-connections-are-reopened-constantly) | 28% of CPU; popular links 445 → 690 req/s without it | Minutes | **Done** |
 | 2 | [Clicks are written inside the request](#2-clicks-are-written-inside-the-request) | Popular links 2,463 req/s without it | Large | **Done** |
 | 3 | [One row per link takes every click](#3-one-row-per-link-takes-every-click) | About 300 req/s with 1, 2 or 4 processes | Solved by 2 | **Done** |
-| 4 | [Only one CPU core is used](#4-only-one-cpu-core-is-used) | 4 processes: 666 → 1,802 req/s | Medium | **Next** |
+| 4 | [Only one CPU core is used](#4-only-one-cpu-core-is-used) | 4 processes: 666 → 1,802 req/s | Medium | **Done** in containers |
 | 5 | [SQLAlchemy's share of the CPU](#5-sqlalchemys-share-of-the-cpu) | 45% of CPU once 1 is fixed | Medium | Solved for cached redirects |
 | 6 | [Nothing limits a flood of requests](#6-nothing-limits-a-flood-of-requests) | From the code, not measured | Medium | Phase 5 |
 | 7 | [Signups are expensive on purpose](#7-signups-are-expensive-on-purpose) | 31 per second, 177 ms CPU each | Small | Limit in Phase 5 |
@@ -111,8 +111,8 @@ several rows (ten rows, about ten times the ceiling), or take the lock less ofte
 Python runs our code on one core per process, and the machine has twelve. Four processes gave 2.7 times the
 throughput, while sharing the machine with everything else.
 
-- **Fix:** run several workers. First, each needs its own metrics port, and the total number of connections
-  must fit: 4 processes with 15 each is 60 of 100.
+- **Fixed** by [running several API containers](deployment.md), each with its own metrics port. The total number
+  of connections must fit: 4 processes with 15 each is 60 of 100.
 - **Why it waited:** it multiplies whatever each process does, waste included, and did nothing for item 3. Both reasons are
   gone since Phase 3.
 
@@ -163,7 +163,7 @@ Postgres causes no errors. Not worth giving up.
 1. **Done: item 1.** Two numbers and a metric, for the largest gain per line of code in the project. Phase 3
    is measured against this healthier baseline.
 2. **Done: Phase 3**, for items 2, 3 and 5.
-3. **Next: item 4**, now that each process is efficient.
+3. **Done: item 4**, as [several API containers](deployment.md).
 4. **Phases 4 and 5** for the rest.
 
 ## How far to trust these numbers

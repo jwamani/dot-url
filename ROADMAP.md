@@ -128,7 +128,8 @@ The hot link now gains from more processes: 2,208, 3,732 and 5,694 requests per 
 
 - [ ] Atomic per-key rate limiting in Redis, with `429` and `Retry-After`
 - [ ] Reject excess work early instead of queueing it without limit
-- [ ] Liveness and readiness endpoints; graceful shutdown
+- [x] Liveness endpoint and graceful shutdown
+- [ ] Readiness endpoint, if something needs it
 - [ ] Failure tests: stop Redis, slow Postgres and exhaust the pool during load
 
 ## Phase 6: See what is happening
@@ -147,8 +148,10 @@ The hot link now gains from more processes: 2,208, 3,732 and 5,694 requests per 
 
 *Learn: containers, horizontal scaling, capacity planning.*
 
-- [ ] Small non-root image, and Compose for the full stack
-- [ ] Several workers and instances, with the total connection count planned
+- [x] Small non-root image, and Compose for the full stack ([guide](docs/deployment.md)), done early
+- [ ] Backups, with a tested restore
+- [ ] Replace containers one by one, so that updates fail no requests
+- [x] Several API containers, with the total connection count planned
 - [ ] Final load report: where it saturates, what limits it, and what to do next
 
 ## Out of scope for now
