@@ -7,9 +7,9 @@ from src.infrastructure.observability.metrics import Metrics
 
 
 @contextmanager
-def metrics_server(metrics: Metrics, port: int) -> Iterator[None]:
-    """Serve metrics on a local port of their own, so the public API never exposes them."""
-    server, thread = start_http_server(port, addr="127.0.0.1", registry=metrics.registry)
+def metrics_server(metrics: Metrics, host: str, port: int) -> Iterator[None]:
+    """Serve metrics on a port of their own, so the public API never exposes them."""
+    server, thread = start_http_server(port, addr=host, registry=metrics.registry)
     try:
         yield
     finally:
