@@ -3,8 +3,8 @@
 from abc import ABC, abstractmethod
 from uuid import UUID
 
-from ...domain.entities.link_target import LinkTarget
-from ...domain.entities.short_link import ShortLink
+from src.domain.entities.link_target import LinkTarget
+from src.domain.entities.short_link import ShortLink
 
 
 class IShortLinkRepository(ABC):
