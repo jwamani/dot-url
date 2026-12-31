@@ -70,7 +70,12 @@ its unfinished requests to another one, so a few visits may be counted twice.
 ## Watching it
 
 `make metrics-up`, then choose `stack` and `stack worker` in the `app` menu at <http://localhost:3001>. Logs:
-`docker compose -f deploy/compose.yaml logs -f api worker`.
+`docker compose -f deploy/compose.yaml logs -f api worker`, one JSON object per line. Every answer has an
+`X-Request-ID` header, and searching for it finds that request, if it failed or was slow.
+
+`make tracing-up` also starts a trace viewer at <http://localhost:16686>, and traces every tenth request. It keeps the
+traces in memory only. To send them elsewhere, set `TRACES_URL` and `TRACES_SHARE` in `deploy/.env`. More:
+[seeing what happens](learning/07-visibility.md).
 
 ## On a server
 

@@ -257,6 +257,8 @@ replaced without touching them.
 | Turn an error into an HTTP answer | `presentation/error_handler.py` |
 | Change a limit or setting | `infrastructure/config.py`, or `container.py` for internal limits |
 | Add a metric | `infrastructure/observability/metrics.py` |
+| Change what is logged about a request | `presentation/request_context.py` |
+| Change an objective or alert | `observability/rules.yaml`, then `make slo-test` |
 
 ## 7. The data
 
@@ -346,8 +348,33 @@ flowchart LR
 
 Each part waits for the ones before it. More: [deployment](deployment.md).
 
-Prometheus reads the metrics of the API and the worker every 2 seconds, and Grafana draws them. Both are optional
-and run beside the service. More: [metrics](metrics.md).
+### Watching it
+
+All of this is optional and runs beside the service. If it stops, visitors do not notice.
+
+```mermaid
+flowchart LR
+    api[API]:::ours
+    worker[Worker]:::ours
+    prometheus[(<b>Prometheus</b><br/>numbers and alerts)]:::tool
+    grafana[<b>Grafana</b><br/>dashboard, error budget]:::tool
+    jaeger[<b>Jaeger</b><br/>some requests, step by step]:::tool
+    logs[/Logs<br/>one JSON object per line/]:::outside
+
+    prometheus -->|asks every 2 seconds| api
+    prometheus -->|asks every 2 seconds| worker
+    grafana --> prometheus
+    api -->|1% of requests| jaeger
+    worker -->|the same requests, later| jaeger
+    api -->|failed and slow requests| logs
+    worker --> logs
+
+    classDef ours fill:#dbeafe,stroke:#2563eb,color:#111
+    classDef tool fill:#fef9c3,stroke:#ca8a04,color:#111
+    classDef outside fill:#f3f4f6,stroke:#6b7280,color:#111
+```
+
+More: [metrics](metrics.md) and [seeing what happens](learning/07-visibility.md).
 
 ## 10. Why it is built this way
 
@@ -362,4 +389,4 @@ and run beside the service. More: [metrics](metrics.md).
 | Interfaces between layers | Calling Redis and SQL directly | Testable, replaceable | More files |
 | Everything on one machine | Kubernetes, microservices | No measurement asks for more yet | One machine can fail |
 
-The numbers behind these are in [bottlenecks](bottlenecks.md), and the plan is in the [roadmap](../ROADMAP.md).
+The code and numbers behind these are in [before and after](before-and-after.md) and [bottlenecks](bottlenecks.md), and the plan is in the [roadmap](../ROADMAP.md).
