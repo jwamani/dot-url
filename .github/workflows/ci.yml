@@ -40,5 +40,8 @@ jobs:
       - run: uv sync --locked
       - run: make stack-up
       - run: make stack-test
+      - run: make backup backup-test
+      - run: make restore BACKUP=latest
+      - run: make stack-test
       - if: failure()
         run: docker compose -f deploy/compose.yaml logs --no-color
