@@ -6,7 +6,7 @@ class UserNotFoundError(Exception):
 
 
 class InvalidApiKeyError(Exception):
-    pass  # 429
+    pass  # 401
 
 
 class RateLimitExceededError(Exception):
