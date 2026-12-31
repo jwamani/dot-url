@@ -1,5 +1,4 @@
 from datetime import UTC, datetime
-from secrets import token_urlsafe
 from uuid import UUID
 
 
@@ -7,7 +6,7 @@ class User:
     def __init__(
         self,
         email: str,
-        password: str,
+        password_hash: str,
         api_key_hash: str,
         created_at: datetime | None = None,
         is_active: bool = True,
@@ -16,7 +15,7 @@ class User:
     ) -> None:
         self.id = id
         self.email = email
-        self.password = password
+        self.password_hash = password_hash
         self.api_key_hash = api_key_hash
         self.is_active = is_active
         self.created_at = created_at or datetime.now(UTC)
@@ -26,10 +25,6 @@ class User:
         """Deactivate the user account."""
         self.is_active = False
         self.updated_at = datetime.now(UTC)
-
-    @staticmethod
-    def generate_api_key() -> str:
-        return token_urlsafe(32)
 
     def has_permission(self) -> bool:
         return False
