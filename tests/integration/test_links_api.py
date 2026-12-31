@@ -96,3 +96,8 @@ async def test_redirect_expired_returns_410(
 
     assert resp.status_code == 410
     assert resp.json()["error"]["code"] == "link_expired"
+
+
+@pytest.mark.parametrize("code", ["%00", "a" * 500, "sp%20ace", "%F0%9F%98%80"])
+async def test_impossible_codes_return_404(api_client: httpx.AsyncClient, code: str) -> None:
+    assert (await api_client.get(f"/api/{code}")).status_code == 404

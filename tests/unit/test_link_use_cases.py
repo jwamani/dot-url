@@ -7,18 +7,24 @@ import pytest
 from pydantic import HttpUrl
 
 from src.application.dtos.link_dtos import CreateShortLinkRequest
+from src.application.link_lookup import LinkLookup
 from src.application.use_cases.create_short_link import MAX_CODE_ATTEMPTS, CreateShortLink
 from src.application.use_cases.get_link_stats import GetLinkStats
 from src.application.use_cases.resolve_short_link import ResolveShortLink
+from src.domain.entities.link_target import LinkTarget
 from src.domain.entities.short_link import ShortLink
 from src.domain.exceptions.link_exceptions import (
     LinkAlreadyExistsError,
     LinkExpiredError,
     LinkNotFoundError,
 )
-from tests.unit.fakes import FakeIdGenerator, FakeShortLinkRepository, FakeUnitOfWork
+from tests.unit.fakes import FakeIdGenerator, FakeLinkCache, FakeShortLinkRepository, FakeUnitOfWork
 
 REQUEST = CreateShortLinkRequest(original_url=HttpUrl("https://example.com/landing"))
+
+
+def _resolver(uow: FakeUnitOfWork) -> ResolveShortLink:
+    return ResolveShortLink(uow, LinkLookup(lambda: uow, FakeLinkCache()))
 
 
 def _link(code: str, expires_at: datetime | None = None) -> ShortLink:
@@ -33,7 +39,7 @@ def _link(code: str, expires_at: datetime | None = None) -> ShortLink:
 
 
 async def test_create_short_link_success() -> None:
-    usecase = CreateShortLink(FakeUnitOfWork(), FakeIdGenerator())
+    usecase = CreateShortLink(FakeUnitOfWork(), FakeIdGenerator(), FakeLinkCache())
     response = await usecase.execute(
         CreateShortLinkRequest(original_url=HttpUrl("https://example.com/landing")), uuid4()
     )
@@ -48,15 +54,15 @@ async def test_resolve_increments_clicks() -> None:
     link = _link("abc123")
     uow = FakeUnitOfWork(links=FakeShortLinkRepository([link]))
 
-    resolved = await ResolveShortLink(uow).execute("abc123")
+    resolved = await _resolver(uow).execute("abc123")
 
-    assert resolved.short_code == "abc123"
-    assert resolved.click_count == 1
+    assert resolved.original_url == "https://example.com"
+    assert link.click_count == 1
 
 
 async def test_resolve_missing_raises_not_found() -> None:
     with pytest.raises(LinkNotFoundError):
-        await ResolveShortLink(FakeUnitOfWork()).execute("nope")
+        await _resolver(FakeUnitOfWork()).execute("nope")
 
 
 async def test_resolve_expired_raises() -> None:
@@ -64,7 +70,7 @@ async def test_resolve_expired_raises() -> None:
     uow = FakeUnitOfWork(links=FakeShortLinkRepository([expired]))
 
     with pytest.raises(LinkExpiredError):
-        await ResolveShortLink(uow).execute("expired")
+        await _resolver(uow).execute("expired")
 
 
 async def test_stats_returns_link_details() -> None:
@@ -98,12 +104,12 @@ async def test_resolve_inactive_raises_not_found() -> None:
     uow = FakeUnitOfWork(links=FakeShortLinkRepository([link]))
 
     with pytest.raises(LinkNotFoundError):
-        await ResolveShortLink(uow).execute("abc123")
+        await _resolver(uow).execute("abc123")
 
 
 async def test_create_retries_when_the_code_is_taken() -> None:
     uow = FakeUnitOfWork(links=FakeShortLinkRepository([_link("taken")]))
-    usecase = CreateShortLink(uow, FakeIdGenerator("taken", "free"))
+    usecase = CreateShortLink(uow, FakeIdGenerator("taken", "free"), FakeLinkCache())
 
     response = await usecase.execute(REQUEST, uuid4())
 
@@ -112,7 +118,18 @@ async def test_create_retries_when_the_code_is_taken() -> None:
 
 async def test_create_gives_up_after_repeated_collisions() -> None:
     uow = FakeUnitOfWork(links=FakeShortLinkRepository([_link("taken")]))
-    usecase = CreateShortLink(uow, FakeIdGenerator(*["taken"] * MAX_CODE_ATTEMPTS))
+    usecase = CreateShortLink(uow, FakeIdGenerator(*["taken"] * MAX_CODE_ATTEMPTS), FakeLinkCache())
 
     with pytest.raises(LinkAlreadyExistsError):
         await usecase.execute(REQUEST, uuid4())
+
+
+async def test_created_link_replaces_a_cached_missing_entry() -> None:
+    cache = FakeLinkCache()
+    await cache.put("abc123", None)
+
+    await CreateShortLink(FakeUnitOfWork(), FakeIdGenerator("abc123"), cache).execute(
+        REQUEST, uuid4()
+    )
+
+    assert cache.entries["abc123"].target == LinkTarget("https://example.com/landing")
