@@ -149,7 +149,9 @@ The hot link now gains from more processes: 2,208, 3,732 and 5,694 requests per 
 *Learn: containers, horizontal scaling, capacity planning.*
 
 - [x] Small non-root image, and Compose for the full stack ([guide](docs/deployment.md)), done early
-- [ ] Backups, with a tested restore
+- [x] Backups, with a tested restore ([guide](docs/backups.md))
+- [ ] Copy the backups to another machine, encrypted
+- [ ] A message when a backup is late
 - [ ] Replace containers one by one, so that updates fail no requests
 - [x] Several API containers, with the total connection count planned
 - [ ] Final load report: where it saturates, what limits it, and what to do next

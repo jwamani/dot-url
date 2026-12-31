@@ -12,6 +12,7 @@ A URL shortener built to learn FastAPI and backend engineering, including behavi
 - `make metrics-up`: Prometheus and Grafana at localhost:3001 (see `docs/metrics.md`)
 - `make stack-up`, `make stack-test`: the whole service in containers at localhost:8080, and a check of it
   (see `docs/deployment.md`)
+- `make backup`, `make backup-test`, `make restore BACKUP=latest`: see `docs/backups.md`
 - `uv run alembic upgrade head`: apply migrations
 - `uv run uvicorn src.main:app --reload`: run locally (reads `.env`)
 - `uv run python -m src.worker`: write queued clicks to the database; run it next to the app
