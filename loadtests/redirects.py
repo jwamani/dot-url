@@ -25,9 +25,10 @@ LINKS = 100_000
 CONNECTIONS = 50
 SECONDS = 10
 PORT = 8765
+WORKER_METRICS_PORT = 9467
 METRICS_PORT = 9465  # Not the default, so that a development server can keep running.
 BASE_URL = f"http://127.0.0.1:{PORT}"
-CACHE = ("get", "set")
+CACHE = ("get", "set", "queue_click")
 DATABASE = ("acquire", "select", "update", "commit")
 LABELS = ("operation", "endpoint", "result")
 SCRIPT = Path(__file__).with_suffix(".lua")
@@ -78,6 +79,26 @@ def running_app(env: dict[str, str]) -> Iterator[None]:
         process.wait(timeout=10)
 
 
+@contextmanager
+def running_worker(env: dict[str, str]) -> Iterator[None]:
+    process = subprocess.Popen([sys.executable, "-m", "src.worker"], env=env)
+    try:
+        yield
+    finally:
+        process.terminate()
+        process.wait(timeout=10)
+
+
+def wait_for_clicks(engine: Engine, expected: int) -> float:
+    """Wait until the worker has caught up, and return how long that took."""
+    started = time.monotonic()
+    while count_clicks(engine) < expected and time.monotonic() - started < 30:
+        time.sleep(0.1)
+    waited = time.monotonic() - started
+    time.sleep(1)  # Requests that were in flight when wrk stopped arrive a little later.
+    return waited
+
+
 def wait_until_ready(process: subprocess.Popen[bytes]) -> None:
     deadline = time.monotonic() + 15
     while time.monotonic() < deadline:
@@ -106,10 +127,10 @@ def run_wrk(first: int, last: int) -> Result:
     return Result.model_validate(json.loads(line.removeprefix("RESULT ")))
 
 
-def read_metrics() -> dict[str, float]:
+def read_metrics(port: int = METRICS_PORT) -> dict[str, float]:
     """Read the running totals, keyed by sample name and the label that matters here."""
     totals: dict[str, float] = defaultdict(float)
-    page = httpx.get(f"http://127.0.0.1:{METRICS_PORT}/metrics", timeout=5).text
+    page = httpx.get(f"http://127.0.0.1:{port}/metrics", timeout=5).text
     for family in text_string_to_metric_families(page):
         for sample in family.samples:
             label = next((sample.labels[name] for name in LABELS if name in sample.labels), "")
@@ -142,9 +163,10 @@ def describe(name: str, spent: dict[str, float], seconds: float) -> str:
 
 def main() -> int:
     failures = 0
-    # Bounded like a production cache: when full, it drops the least recently used entries.
+    # Bounded like in production. When full it drops cached links, which expire, but never the
+    # click queue, which does not.
     cache = RedisContainer("redis:8-alpine").with_command(
-        "redis-server --maxmemory 64mb --maxmemory-policy allkeys-lru"
+        "redis-server --maxmemory 64mb --maxmemory-policy volatile-lru"
     )
     with PostgresContainer("postgres:18-alpine", driver="asyncpg") as postgres, cache:
         replaced = {"db_url", "redis_url"}
@@ -153,6 +175,7 @@ def main() -> int:
         redis_address = f"{cache.get_container_host_ip()}:{cache.get_exposed_port(6379)}"
         env["REDIS_URL"] = f"redis://{redis_address}/0"
         env["METRICS_PORT"] = str(METRICS_PORT)
+        env["WORKER_METRICS_PORT"] = str(WORKER_METRICS_PORT)
         subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], env=env, check=True)
         engine = create_engine(postgres.get_connection_url(driver="psycopg2"))
         seed(engine)
@@ -160,7 +183,7 @@ def main() -> int:
         breakdowns: list[str] = []
         print("| Workload | Requests/s | p50 | p99 | Failures | Clicks recorded |")
         print("| --- | --- | --- | --- | --- | --- |")
-        with running_app(env):
+        with running_app(env), running_worker(env):
             for name, first, last in WORKLOADS:
                 before = count_clicks(engine)
                 metrics_before = read_metrics()
@@ -171,13 +194,15 @@ def main() -> int:
                     {key: value - metrics_before[key] for key, value in metrics_after.items()},
                 )
                 breakdowns.append(describe(name, spent, result.seconds))
-                time.sleep(1)  # Let requests that were in flight when wrk stopped finish.
+                waited = wait_for_clicks(engine, before + result.requests)
                 clicks = count_clicks(engine) - before
                 failures += result.failures
+                worker_cpu = read_metrics(WORKER_METRICS_PORT)["process_cpu_seconds_total:"]
+                breakdowns.append(f"Worker CPU since it started: {worker_cpu:.1f} s")
                 print(
                     f"| {name} | {result.requests / result.seconds:.0f} "
                     f"| {result.p50_ms:.0f} ms | {result.p99_ms:.0f} ms | {result.failures} "
-                    f"| {clicks} of {result.requests} |",
+                    f"| {clicks} of {result.requests}, {waited:.1f} s later |",
                     flush=True,
                 )
         engine.dispose()
