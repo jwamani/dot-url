@@ -4,7 +4,9 @@ from uuid import UUID
 
 from src.application.dtos.link_dtos import CreateShortLinkRequest, ShortLinkResponse
 from src.application.interfaces.id_gen_repository import AbstractIdGenerator
+from src.application.interfaces.link_cache import ILinkCache
 from src.application.interfaces.unit_of_work import AbstractUnitOfWork
+from src.domain.entities.link_target import LinkTarget
 from src.domain.entities.short_link import ShortLink
 from src.domain.exceptions.link_exceptions import LinkAlreadyExistsError
 
@@ -13,14 +15,21 @@ MAX_CODE_ATTEMPTS = 5
 
 
 class CreateShortLink:
-    def __init__(self, uow: AbstractUnitOfWork, id_generator: AbstractIdGenerator) -> None:
+    def __init__(
+        self, uow: AbstractUnitOfWork, id_generator: AbstractIdGenerator, cache: ILinkCache
+    ) -> None:
         self._uow = uow
         self._id_generator = id_generator
+        self._cache = cache
 
     async def execute(self, request: CreateShortLinkRequest, user_id: UUID) -> ShortLinkResponse:
         async with self._uow as uow:
             created = await self._create_with_free_code(uow, str(request.original_url), user_id)
             await uow.commit()
+        # Replaces a cached "missing" left by someone who tried the code before it existed.
+        await self._cache.put(
+            created.short_code, LinkTarget(created.original_url, created.expires_at)
+        )
 
         return ShortLinkResponse(
             id=str(created.id) if created.id is not None else "",
