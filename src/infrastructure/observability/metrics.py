@@ -1,11 +1,20 @@
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from time import perf_counter
 
-from prometheus_client import CollectorRegistry, Gauge, Histogram, ProcessCollector
+from prometheus_client import CollectorRegistry, Counter, Gauge, Histogram, ProcessCollector
 
 # From 0.5 ms, about one local query, to 10 s, far past any acceptable request.
 BUCKETS = (0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10)
+
+
+@contextmanager
+def _timed(histogram: Histogram, operation: str) -> Iterator[None]:
+    started = perf_counter()
+    try:
+        yield
+    finally:
+        histogram.labels(operation).observe(perf_counter() - started)
 
 
 class Metrics:
@@ -49,10 +58,22 @@ class Metrics:
             registry=self.registry,
         )
 
-    @contextmanager
-    def time_db(self, operation: str) -> Iterator[None]:
-        started = perf_counter()
-        try:
-            yield
-        finally:
-            self.db_duration.labels(operation).observe(perf_counter() - started)
+        self.cache_duration = Histogram(
+            "cache_operation_duration_seconds",
+            "Time spent waiting for the cache",
+            ["operation"],
+            buckets=BUCKETS,
+            registry=self.registry,
+        )
+        self.cache_lookups = Counter(
+            "cache_lookups",
+            "Cache lookups, by result: hit, hit_missing, miss, error or skipped",
+            ["result"],
+            registry=self.registry,
+        )
+
+    def time_db(self, operation: str) -> AbstractContextManager[None]:
+        return _timed(self.db_duration, operation)
+
+    def time_cache(self, operation: str) -> AbstractContextManager[None]:
+        return _timed(self.cache_duration, operation)
