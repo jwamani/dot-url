@@ -14,9 +14,9 @@ absolute values.
 | Spread over all links | 481 | 94 ms | 317 ms | 0 | 4866 of 4818 |
 | One hot link | 288 | 149 ms | 364 ms | 0 | 201 of 2884 |
 
-The hot link **lost 93% of its clicks**. `increment_clicks` reads the count and writes it back, so
-concurrent requests overwrite each other. A small excess, as in the first row, is normal: those
-requests were still in flight when the timer stopped.
+The hot link **lost 93% of its clicks**, fixed in Phase 1. `increment_clicks` read the count and
+wrote it back, so concurrent requests overwrote each other. A small excess, as in the first row, is
+normal: those requests were still in flight when the timer stopped.
 
 ## Phase 0: Green baseline
 
@@ -32,17 +32,17 @@ requests were still in flight when the timer stopped.
 
 *Learn: race conditions, transactions, authentication, safe error handling.*
 
-- [ ] Count clicks atomically, proven by a concurrent test
-- [ ] Hash passwords with Argon2 off the event loop (stored in plaintext today)
-- [ ] Store only the hash of API keys (stored in plaintext today), show the key once
-- [ ] Require an API key to create links; take the owner from the key, not the request body
-- [ ] Restrict stats to the link's owner
+- [x] Count clicks atomically, proven by a concurrent test ([lesson](docs/learning/01-lost-updates.md))
+- [x] Hash passwords with Argon2 off the event loop
+- [x] Store only the hash of API keys, show the key once
+- [x] Require an API key to create links; take the owner from the key, not the request body
+- [x] Restrict stats to the link's owner
 - [x] Return 404 and 410 for missing and expired links
-- [ ] Stop sending exception text and SQL to clients
-- [ ] Retry on short-code collisions; handle simultaneous signups with the same email
-- [ ] Honour `is_active` on redirects
+- [x] Stop sending exception text and SQL to clients
+- [x] Retry on short-code collisions; handle simultaneous signups with the same email
+- [x] Honour `is_active` on redirects
 - [x] Make `db_url` required
-- [ ] Remove `create_all` from startup
+- [x] Remove `create_all` from startup
 
 ## Phase 2: Fast redirects
 

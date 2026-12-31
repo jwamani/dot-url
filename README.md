@@ -37,3 +37,25 @@ keep track of the request rate of a user in the cache and block if they exceed.
 - follows clean architecture.
 
 interfaces needed; link_repo.., user_repo.., cache_repo.., code_generator.
+
+## running it
+
+needs [uv](https://docs.astral.sh/uv/) and postgres; the tests also need docker.
+
+```sh
+echo 'DB_URL=postgresql+asyncpg://user:password@localhost/dot_url' > .env
+uv sync
+uv run alembic upgrade head
+uv run uvicorn src.main:app --reload
+```
+
+sign up, then send the returned api key when creating links or reading stats. the key is shown
+only once.
+
+```sh
+curl localhost:8000/api/users -H 'Content-Type: application/json' \
+  -d '{"email": "you@example.com", "password": "a-long-password"}'
+
+curl localhost:8000/api/link -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer $API_KEY" -d '{"original_url": "https://example.com"}'
+```
