@@ -5,6 +5,7 @@ be exercised without a database or network access.
 """
 
 import asyncio
+from collections.abc import Sequence
 from types import TracebackType
 from uuid import UUID, uuid4
 
@@ -15,8 +16,11 @@ from src.application.interfaces import (
     IShortLinkRepository,
     IUserRepository,
 )
+from src.application.interfaces.click_queue import IClickQueue
+from src.application.interfaces.click_repository import IClickRepository
 from src.application.interfaces.id_gen_repository import AbstractIdGenerator
 from src.application.interfaces.link_cache import CachedLookup, ILinkCache
+from src.domain.entities.click import Click
 from src.domain.entities.link_target import LinkTarget
 from src.domain.entities.short_link import ShortLink
 from src.domain.entities.user import User
@@ -28,6 +32,8 @@ class FakeShortLinkRepository(IShortLinkRepository):
     def __init__(self, links: list[ShortLink] | None = None) -> None:
         self._by_code = {link.short_code: link for link in links or []}
         self.target_queries = 0
+        for link in links or []:
+            link.id = link.id or uuid4()
 
     async def create_link(self, link: ShortLink) -> ShortLink:
         if link.short_code in self._by_code:
@@ -45,18 +51,14 @@ class FakeShortLinkRepository(IShortLinkRepository):
         link = self._by_code.get(code)
         if link is None or not link.is_active:
             return None
-        return LinkTarget(link.original_url, link.expires_at)
+        assert link.id is not None
+        return LinkTarget(link.id, link.original_url, link.expires_at)
 
     async def get_by_user(self, user_id: UUID) -> list[ShortLink]:
         return [link for link in self._by_code.values() if link.user_id == user_id]
 
     async def delete_link(self, code: str) -> None:
         self._by_code.pop(code, None)
-
-    async def increment_clicks(self, code: str) -> None:
-        link = self._by_code.get(code)
-        if link is not None:
-            link.increment_clicks()
 
 
 class FakeUserRepository(IUserRepository):
@@ -92,14 +94,25 @@ class FakeUserRepository(IUserRepository):
         return list(self._rows)
 
 
+class FakeClickRepository(IClickRepository):
+    def __init__(self) -> None:
+        self.recorded: list[Click] = []
+
+    async def record(self, clicks: Sequence[Click]) -> int:
+        self.recorded.extend(clicks)
+        return len(clicks)
+
+
 class FakeUnitOfWork(AbstractUnitOfWork):
     def __init__(
         self,
         links: FakeShortLinkRepository | None = None,
         users: FakeUserRepository | None = None,
+        clicks: FakeClickRepository | None = None,
     ) -> None:
         self.links = links or FakeShortLinkRepository()
         self.users = users or FakeUserRepository()
+        self.clicks = clicks or FakeClickRepository()
 
     async def __aenter__(self) -> "FakeUnitOfWork":
         return self
@@ -155,3 +168,14 @@ class FakeLinkCache(ILinkCache):
     async def put(self, code: str, target: LinkTarget | None) -> None:
         if target is not None or code not in self.entries:
             self.entries[code] = CachedLookup(target)
+
+
+class FakeClickQueue(IClickQueue):
+    def __init__(self, accepts: bool = True) -> None:
+        self.accepts = accepts
+        self.queued: list[Click] = []
+
+    async def add(self, click: Click) -> bool:
+        if self.accepts:
+            self.queued.append(click)
+        return self.accepts
