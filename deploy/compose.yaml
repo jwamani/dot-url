@@ -1,0 +1,122 @@
+# The whole service on one machine. See docs/deployment.md.
+name: dot-url
+
+x-defaults: &defaults
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  # Docker keeps logs forever by default, until the disk is full.
+  logging:
+    driver: json-file
+    options: {max-size: 10m, max-file: "3"}
+
+x-app: &app
+  <<: *defaults
+  image: dot-url
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  environment: &app-environment
+    ENVIRONMENT: production
+    DB_URL: postgresql+asyncpg://dot_url:${POSTGRES_PASSWORD:?run make stack-up}@postgres/dot_url
+    REDIS_URL: redis://redis:6379/0
+    IP_HASH_KEY: ${IP_HASH_KEY:?run make stack-up}
+    # Reachable from outside the container, but only published on this machine (see ports).
+    METRICS_HOST: 0.0.0.0
+
+services:
+  proxy:
+    <<: *defaults
+    image: caddy:2-alpine
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - ${HTTP_PORT:-127.0.0.1:8080}:80
+      - ${HTTPS_PORT:-127.0.0.1:8443}:443
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    networks: [front]
+    depends_on:
+      api: {condition: service_healthy}
+
+  # Runs once per start, before anything that needs the tables.
+  migrate:
+    <<: *app
+    build: ..
+    command: [alembic, upgrade, head]
+    restart: "no"
+    networks: [back]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  api:
+    <<: *app
+    environment:
+      <<: *app-environment
+      # Take the visitor's address from the proxy. Trusting everyone is safe because only the
+      # proxy can reach this port, and Caddy replaces whatever address a visitor claims.
+      FORWARDED_ALLOW_IPS: "*"
+    mem_limit: 512m
+    deploy:
+      replicas: ${API_REPLICAS:-2}
+    ports: ["127.0.0.1:9470-9473:9464"]
+    networks: [front, back]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      start_period: 20s
+      start_interval: 1s
+    depends_on: &app-needs
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+
+  worker:
+    <<: *app
+    command: [python, -m, src.worker]
+    mem_limit: 256m
+    ports: ["127.0.0.1:9476:9466"]
+    networks: [back]
+    depends_on: *app-needs
+
+  postgres:
+    <<: *defaults
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: dot_url
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run make stack-up}
+    volumes: [postgres-data:/var/lib/postgresql]
+    # Time to close cleanly; being killed means a slow recovery at the next start.
+    stop_grace_period: 1m
+    shm_size: 128m
+    networks: [back]
+    healthcheck:
+      # Over TCP: during its first setup Postgres already answers on its local socket.
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, dot_url]
+      interval: 10s
+      start_period: 30s
+      start_interval: 1s
+
+  redis:
+    <<: *defaults
+    image: redis:8-alpine
+    # Queued clicks exist only here, so write them to disk every second (appendonly) and never
+    # evict them: volatile-lru only drops entries that expire, which are the cached links.
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy volatile-lru
+    volumes: [redis-data:/data]
+    networks: [back]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 10s
+      start_period: 10s
+      start_interval: 1s
+
+# The proxy faces the internet, so it cannot reach Postgres or Redis.
+networks:
+  front:
+  back:
+
+volumes:
+  caddy-data:
+  postgres-data:
+  redis-data:

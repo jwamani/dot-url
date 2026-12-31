@@ -1,0 +1,17 @@
+{
+	# Off by default on a local port; the stack never needs to change it while running.
+	admin off
+}
+
+{$SITE_ADDRESS} {
+	reverse_proxy {
+		# Asks Docker for the current API containers, so scaling needs no change here.
+		dynamic a api 8000 {
+			refresh 5s
+		}
+		lb_policy least_conn
+		# Try another container for up to 3 seconds if one cannot be reached, as in a restart.
+		lb_try_duration 3s
+		fail_duration 5s
+	}
+}
