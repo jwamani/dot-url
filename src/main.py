@@ -10,6 +10,7 @@ from src.container import Container
 from src.infrastructure.observability.server import metrics_server
 from src.presentation.api.v1 import auth, link, users
 from src.presentation.error_handler import register_exception_handlers
+from src.presentation.health import router as health_router
 from src.presentation.metrics_middleware import MetricsMiddleware
 
 setup_logging()
@@ -25,7 +26,8 @@ metrics = container.metrics()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
-    with metrics_server(metrics, container.config().metrics_port):
+    settings = container.config()
+    with metrics_server(metrics, settings.metrics_host, settings.metrics_port):
         logger.info("Application startup complete.")
         yield
     logger.info("Shutting down: Closing database and cache connections...")
@@ -40,6 +42,7 @@ app.add_middleware(
     MetricsMiddleware, duration=metrics.http_duration, in_progress=metrics.http_in_progress
 )
 
+app.include_router(health_router)
 app.include_router(link.router, prefix="/api")
 app.include_router(users.router, prefix="/api")
 

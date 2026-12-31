@@ -67,7 +67,7 @@ async def main() -> None:
     for signal_number in (signal.SIGTERM, signal.SIGINT):
         asyncio.get_running_loop().add_signal_handler(signal_number, stop.set)
 
-    with metrics_server(metrics, settings.worker_metrics_port):
+    with metrics_server(metrics, settings.metrics_host, settings.worker_metrics_port):
         logger.info("Click worker started.")
         await write_until_stopped(writer, consumer, metrics, stop)
     await redis.aclose()
