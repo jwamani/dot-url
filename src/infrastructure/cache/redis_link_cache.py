@@ -1,6 +1,7 @@
 import json
 import logging
 from datetime import datetime
+from uuid import UUID
 
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
@@ -20,23 +21,27 @@ MISSING_TTL_SECONDS = 30
 
 def _key(code: str) -> str:
     # Raise the version when the stored format changes, so that old entries are ignored.
-    return f"link:v1:{code}"
+    return f"link:v2:{code}"
 
 
 def _encode(target: LinkTarget | None) -> str:
     if target is None:
         return json.dumps(None)
     expires_at = target.expires_at.isoformat() if target.expires_at else None
-    return json.dumps([target.original_url, expires_at])
+    return json.dumps([target.link_id.hex, target.original_url, expires_at])
 
 
 def _decode(payload: str | bytes) -> CachedLookup:
     value = json.loads(payload)
     if value is None:
         return CachedLookup(None)
-    original_url, expires_at = value
+    link_id, original_url, expires_at = value
     return CachedLookup(
-        LinkTarget(original_url, datetime.fromisoformat(expires_at) if expires_at else None)
+        LinkTarget(
+            UUID(link_id),
+            original_url,
+            datetime.fromisoformat(expires_at) if expires_at else None,
+        )
     )
 
 
