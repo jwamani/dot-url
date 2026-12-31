@@ -26,10 +26,10 @@ class CreateShortLink:
         async with self._uow as uow:
             created = await self._create_with_free_code(uow, str(request.original_url), user_id)
             await uow.commit()
-        # Replaces a cached "missing" left by someone who tried the code before it existed.
-        await self._cache.put(
-            created.short_code, LinkTarget(created.original_url, created.expires_at)
-        )
+        if created.id is not None:
+            target = LinkTarget(created.id, created.original_url, created.expires_at)
+            # Replaces a cached "missing" left by someone who tried the code before it existed.
+            await self._cache.put(created.short_code, target)
 
         return ShortLinkResponse(
             id=str(created.id) if created.id is not None else "",
