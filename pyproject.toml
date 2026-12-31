@@ -12,10 +12,6 @@ dependencies = [
     "dependency-injector>=4.40.0",
     "alembic>=1.18.5",
     "psycopg2-binary>=2.9.12",
-    "pytest>=9.1.1",
-    "pytest-asyncio>=1.4.0",
-    "httpx>=0.28.1",
-    "aiosqlite>=0.22.1",
 ]
 
 [tool.pytest.ini_options]
@@ -29,3 +25,34 @@ python_classes = ["Test*"]
 python_functions = ["test_*"]
 addopts = "-v --strict-markers"
 filterwarnings = ["ignore::DeprecationWarning"]
+
+[dependency-groups]
+dev = [
+    "aiosqlite>=0.22.1",
+    "httpx>=0.28.1",
+    "mypy>=1.18",
+    "pytest>=9.1.1",
+    "pytest-asyncio>=1.4.0",
+    "ruff>=0.14",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["alembic/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ANN", "ASYNC", "S", "SIM", "PT", "RUF"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends"]
+
+[tool.ruff.lint.per-file-ignores]
+# Asserts and dummy credentials are normal in tests.
+"tests/**" = ["S101", "S105", "S106"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+files = ["src"]
+explicit_package_bases = true
