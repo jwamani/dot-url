@@ -20,6 +20,9 @@ x-app: &app
     DB_URL: postgresql+asyncpg://dot_url:${POSTGRES_PASSWORD:?run make stack-up}@postgres/dot_url
     REDIS_URL: redis://redis:6379/0
     IP_HASH_KEY: ${IP_HASH_KEY:?run make stack-up}
+    # Empty: no traces. `make tracing-up` fills it in.
+    TRACES_URL: ${TRACES_URL:-}
+    TRACES_SHARE: ${TRACES_SHARE:-0.01}
     CLICK_RETENTION_MONTHS: ${CLICK_RETENTION_MONTHS:-12}
     SIGNUPS_PER_HOUR: ${SIGNUPS_PER_HOUR:-10}
     API_CALLS_PER_MINUTE: ${API_CALLS_PER_MINUTE:-120}
@@ -148,6 +151,15 @@ services:
       start_interval: 1s
     depends_on:
       migrate: {condition: service_completed_successfully}
+
+  # Collects and shows traces, at http://localhost:16686. Only with `make tracing-up`.
+  tracing:
+    <<: *defaults
+    profiles: [tracing]
+    image: jaegertracing/jaeger:2.14.0
+    mem_limit: 512m
+    ports: ["127.0.0.1:16686:16686", "127.0.0.1:4318:4318"]
+    networks: [back]
 
 # The proxy faces the internet, so it cannot reach Postgres or Redis.
 networks:

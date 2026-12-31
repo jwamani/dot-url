@@ -1,4 +1,4 @@
-.PHONY: check lint format-check types test loadtest overload metrics-up metrics-down stack-up stack-down stack-test \
+.PHONY: check lint format-check types test loadtest overload metrics-up metrics-down stack-up stack-down stack-test tracing-up slo-test \
 	backup backup-test restore fix
 
 # Run the gates in parallel with: make -j4 check
@@ -24,6 +24,10 @@ loadtest:
 overload:
 	uv run --no-sync python -m loadtests.overload
 
+# Check that the alerts fire when they should, and only then
+slo-test:
+	docker run --rm --entrypoint promtool -v ./observability:/o:ro -w /o prom/prometheus:v3.17.0 test rules rules.test.yaml
+
 # Prometheus and Grafana; the dashboard is at http://localhost:3001
 metrics-up:
 	docker compose -f observability/compose.yaml up -d
@@ -44,6 +48,10 @@ stack-down:
 
 stack-test:
 	uv run --no-sync python deploy/smoke_test.py
+
+# The same, and every tenth request is traced: http://localhost:16686. `make stack-up` turns it off
+tracing-up: deploy/.env | deploy/backups
+	TRACES_URL=http://tracing:4318 TRACES_SHARE=0.1 $(STACK) --profile tracing up -d --build --wait
 
 # Backups also run by themselves; this makes one now
 backup:
