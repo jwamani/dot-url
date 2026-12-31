@@ -1,4 +1,3 @@
-
 from abc import ABC, abstractmethod
 from uuid import UUID
 
@@ -12,25 +11,25 @@ class IUserRepository(ABC):
         pass
 
     @abstractmethod
-    async def get_user_by_email(self, email: str) -> User|None:
+    async def get_user_by_email(self, email: str) -> User | None:
         """Get a user by their email"""
         pass
 
     @abstractmethod
-    async def get_user_by_id(self, user_id: UUID) -> User|None:
+    async def get_user_by_id(self, user_id: UUID) -> User | None:
         """Get a user by their ID"""
         pass
-    
+
     @abstractmethod
-    async def get_user_by_api_key(self, api_key: str) -> User|None:
+    async def get_user_by_api_key(self, api_key: str) -> User | None:
         """Get a user by their API key"""
         pass
-    
+
     @abstractmethod
     async def update_user(self, user: User) -> User:
         """Update a user's information"""
         pass
-    
+
     @abstractmethod
     async def get_all(self) -> list[User]:
         """Get all users"""
