@@ -111,6 +111,41 @@ services:
       start_period: 10s
       start_interval: 1s
 
+  backup:
+    <<: *defaults
+    # The same image as the database: pg_dump must not be older than the server.
+    image: postgres:18-alpine
+    entrypoint: [/bin/sh, /backup.sh]
+    command: [loop]
+    # Passes the stop signal on to the script, which would otherwise ignore it.
+    init: true
+    # You, so that you can read and copy the files. The makefile fills this in.
+    user: ${BACKUP_USER:-1000:1000}
+    read_only: true
+    cap_drop: [ALL]
+    environment:
+      PGHOST: postgres
+      PGUSER: dot_url
+      PGDATABASE: dot_url
+      PGPASSWORD: ${POSTGRES_PASSWORD:?run make stack-up}
+      BACKUP_EVERY_HOURS: ${BACKUP_EVERY_HOURS:-6}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./backup.sh:/backup.sh:ro
+      # A normal directory and not a Docker volume, so that deleting the volumes spares it.
+      - type: bind
+        source: ./backups
+        target: /backups
+        bind: {create_host_path: false}
+    networks: [back]
+    healthcheck:
+      test: [CMD, /bin/sh, /backup.sh, check]
+      interval: 1m
+      start_period: 5m
+      start_interval: 1s
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+
 # The proxy faces the internet, so it cannot reach Postgres or Redis.
 networks:
   front:
