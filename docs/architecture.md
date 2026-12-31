@@ -53,7 +53,7 @@ flowchart TB
 | --- | --- | --- |
 | Proxy | HTTPS, spreads requests over the API containers | One |
 | API | Answers requests; keeps nothing that must survive | Up to 4 |
-| Worker | Moves clicks from Redis to Postgres | One is plenty; more are safe |
+| Worker | Moves clicks from Redis to Postgres, and deletes old ones | One is plenty; more are safe |
 | Redis | Fast, shared, short-lived data | One |
 | Postgres | The truth | One |
 | Backup | Saves Postgres to files | One |
@@ -152,6 +152,7 @@ thread, and the API key is shown once. Only hashes of the password and the key a
 | --- | --- | --- | --- |
 | `POST /api/users` | Sign up | Nothing | `CreateUser` |
 | `POST /api/link` | Create a short link | API key | `CreateShortLink` |
+| `GET /api/link` | List your links, newest first | API key | `ListLinks` |
 | `GET /api/{code}` | Redirect | Nothing | `ResolveShortLink` |
 | `GET /api/{code}/stats` | Show the clicks | API key of the owner | `GetLinkStats` |
 | `GET /health` | Say that the process is alive | Nothing | None |
@@ -288,12 +289,15 @@ erDiagram
     link_clicks {
         uuid id PK "chosen during the visit"
         uuid link_id FK
-        timestamptz clicked_at
+        timestamptz clicked_at PK "decides the partition"
         varchar ip_hash "keyed hash, or empty"
         varchar country "not used yet"
         varchar user_agent
     }
 ```
+
+`link_clicks` is split into one partition per month. The worker creates them three months ahead, and drops those
+older than a year; the totals in `short_links` stay ([lesson](learning/06-postgres.md)).
 
 Deleting a user keeps their links, without an owner. Deleting a link deletes its clicks.
 
@@ -353,6 +357,7 @@ and run beside the service. More: [metrics](metrics.md).
 | Deliver clicks at least once, with ids | Exactly once | Exactly once is not possible between two systems | An id for each click |
 | Redis is optional for redirects | Required | Its outage must not be ours | Two paths to test |
 | Refuse work beyond a limit | Let everyone wait | More waiting does not give more answers | Some visitors must retry |
+| Split clicks by month | One large table | Old months are dropped in 3 ms | The time is part of the key |
 | Hash passwords with slow Argon2 | A fast hash | It protects a stolen database | 177 ms of CPU for each signup |
 | Interfaces between layers | Calling Redis and SQL directly | Testable, replaceable | More files |
 | Everything on one machine | Kubernetes, microservices | No measurement asks for more yet | One machine can fail |
