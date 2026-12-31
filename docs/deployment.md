@@ -25,6 +25,7 @@ visitor ─▶ proxy ─▶ api (2 containers) ─▶ postgres
 | `migrate` | Updates the tables, then exits | The API and worker do not start |
 | `redis` | Link cache and click queue | Slower, but working |
 | `postgres` | The data | Only cached links work |
+| `backup` | Saves the database every 6 hours ([guide](backups.md)) | No new backups |
 
 `api`, `worker` and `migrate` are the **same image** with different commands, so they can never be different
 versions of our code.
@@ -81,7 +82,7 @@ its unfinished requests to another one, so a few visits may be counted twice.
 
 ## Not solved yet
 
-- **Backups.** The data lives in one Docker volume on one disk. Do not store anything important before this.
+- **Backups on another machine.** They are made and tested, but stay on the same disk ([guide](backups.md)).
 - **Updates without a pause.** Compose replaces all API containers at about the same time, which failed 40 of
   about 9,200 requests in the test above. Replacing them one by one would avoid it.
 - **One machine.** If it stops, everything stops.
