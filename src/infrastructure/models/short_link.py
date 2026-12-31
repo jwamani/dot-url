@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import UUID, Boolean, DateTime, ForeignKey, Index, Integer, String, Text, func, text
+from sqlalchemy import UUID, Boolean, DateTime, ForeignKey, Index, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.domain.short_code import MAX_CODE_LENGTH
@@ -29,16 +29,6 @@ class ShortLink(Base):
     )
 
     __table_args__ = (
-        Index(
-            "ix_short_links_short_code", "short_code", unique=True
-        ),  # most queried column on redirects
-        Index("ix_short_links_user_id", "user_id"),  # all links for a user
-        Index(
-            "ix_short_links_user_created", "user_id", "created_at"
-        ),  # composite index during pagination
-        Index(
-            "ix_short_links_active_code",
-            "short_code",
-            postgresql_where=text("is_active = TRUE"),
-        ),
+        # The links of a user, newest first
+        Index("ix_short_links_user_created", "user_id", "created_at"),
     )
