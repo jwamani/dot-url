@@ -8,11 +8,13 @@ from src.application.use_cases import (
     CreateShortLink,
     CreateUser,
     GetLinkStats,
+    ListLinks,
     ResolveShortLink,
 )
 from src.infrastructure.cache.circuit_breaker import CircuitBreaker
 from src.infrastructure.cache.connection import create_redis
 from src.infrastructure.cache.redis_link_cache import RedisLinkCache
+from src.infrastructure.clicks.partitions import ClickPartitions
 from src.infrastructure.clicks.redis_click_queue import RedisClickQueue
 from src.infrastructure.config import Settings
 from src.infrastructure.database.connection import (
@@ -62,6 +64,9 @@ class Container(containers.DeclarativeContainer):
     click_queue = providers.Singleton(
         RedisClickQueue, redis=redis, metrics=metrics, breaker=circuit_breaker
     )
+    click_partitions = providers.Singleton(
+        ClickPartitions, engine, keep_months=config.provided.click_retention_months
+    )
     click_recorder = providers.Singleton(
         ClickRecorder,
         queue=click_queue,
@@ -103,6 +108,8 @@ class Container(containers.DeclarativeContainer):
         lookup=link_lookup,
         recorder=click_recorder,
     )
+
+    list_links = providers.Factory(ListLinks, uow=uow)
 
     get_link_stats = providers.Factory(
         GetLinkStats,
