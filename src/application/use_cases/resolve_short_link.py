@@ -1,6 +1,7 @@
-from src.domain.exceptions.link_exceptions import LinkExpiredError, LinkNotFoundError
-from src.domain.entities.short_link import ShortLink
 from src.application.interfaces.unit_of_work import AbstractUnitOfWork
+from src.domain.entities.short_link import ShortLink
+from src.domain.exceptions.link_exceptions import LinkExpiredError, LinkNotFoundError
+
 
 class ResolveShortLink:
     def __init__(self, uow: AbstractUnitOfWork) -> None:

@@ -1,6 +1,6 @@
 from src.application.dtos.link_dtos import ShortLinkResponse
-from src.domain.exceptions.link_exceptions import LinkNotFoundError
 from src.application.interfaces.unit_of_work import AbstractUnitOfWork
+from src.domain.exceptions.link_exceptions import LinkNotFoundError
 
 
 class GetLinkStats:
@@ -16,6 +16,7 @@ class GetLinkStats:
             id=str(link.id) if link.id is not None else "",
             user_id=str(link.user_id) if link.user_id is not None else None,
             original_url=link.original_url,
+            short_code=link.short_code,
             click_count=link.click_count,
             expires_at=link.expires_at,
             created_at=link.created_at,
