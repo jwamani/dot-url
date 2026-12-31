@@ -1,7 +1,8 @@
 from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 from fastapi.responses import RedirectResponse
 
+from src.application.click_recorder import Visitor
 from src.application.dtos.link_dtos import CreateShortLinkRequest, ShortLinkResponse
 from src.application.use_cases.create_short_link import CreateShortLink
 from src.application.use_cases.get_link_stats import GetLinkStats
@@ -26,9 +27,14 @@ async def create_link(
 @inject
 async def redirect(
     code: str,
+    request: Request,
     usecase: ResolveShortLink = Depends(Provide[Container.resolve_short_link]),
 ) -> RedirectResponse:
-    link = await usecase.execute(code)
+    visitor = Visitor(
+        ip=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent"),
+    )
+    link = await usecase.execute(code, visitor)
     return RedirectResponse(url=link.original_url, status_code=status.HTTP_302_FOUND)
 
 

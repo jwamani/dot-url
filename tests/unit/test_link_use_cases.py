@@ -6,25 +6,32 @@ from uuid import uuid4
 import pytest
 from pydantic import HttpUrl
 
+from src.application.click_recorder import ClickRecorder, Visitor
 from src.application.dtos.link_dtos import CreateShortLinkRequest
 from src.application.link_lookup import LinkLookup
 from src.application.use_cases.create_short_link import MAX_CODE_ATTEMPTS, CreateShortLink
 from src.application.use_cases.get_link_stats import GetLinkStats
 from src.application.use_cases.resolve_short_link import ResolveShortLink
-from src.domain.entities.link_target import LinkTarget
 from src.domain.entities.short_link import ShortLink
 from src.domain.exceptions.link_exceptions import (
     LinkAlreadyExistsError,
     LinkExpiredError,
     LinkNotFoundError,
 )
-from tests.unit.fakes import FakeIdGenerator, FakeLinkCache, FakeShortLinkRepository, FakeUnitOfWork
+from tests.unit.fakes import (
+    FakeClickQueue,
+    FakeIdGenerator,
+    FakeLinkCache,
+    FakeShortLinkRepository,
+    FakeUnitOfWork,
+)
 
 REQUEST = CreateShortLinkRequest(original_url=HttpUrl("https://example.com/landing"))
 
 
-def _resolver(uow: FakeUnitOfWork) -> ResolveShortLink:
-    return ResolveShortLink(uow, LinkLookup(lambda: uow, FakeLinkCache()))
+def _resolver(uow: FakeUnitOfWork, queue: FakeClickQueue | None = None) -> ResolveShortLink:
+    recorder = ClickRecorder(queue or FakeClickQueue(), lambda: uow, ip_hash_key=None)
+    return ResolveShortLink(LinkLookup(lambda: uow, FakeLinkCache()), recorder)
 
 
 def _link(code: str, expires_at: datetime | None = None) -> ShortLink:
@@ -50,19 +57,19 @@ async def test_create_short_link_success() -> None:
     assert response.click_count == 0
 
 
-async def test_resolve_increments_clicks() -> None:
+async def test_resolve_records_one_click() -> None:
     link = _link("abc123")
-    uow = FakeUnitOfWork(links=FakeShortLinkRepository([link]))
+    uow, queue = FakeUnitOfWork(links=FakeShortLinkRepository([link])), FakeClickQueue()
 
-    resolved = await _resolver(uow).execute("abc123")
+    resolved = await _resolver(uow, queue).execute("abc123", Visitor())
 
     assert resolved.original_url == "https://example.com"
-    assert link.click_count == 1
+    assert [click.link_id for click in queue.queued] == [link.id]
 
 
 async def test_resolve_missing_raises_not_found() -> None:
     with pytest.raises(LinkNotFoundError):
-        await _resolver(FakeUnitOfWork()).execute("nope")
+        await _resolver(FakeUnitOfWork()).execute("nope", Visitor())
 
 
 async def test_resolve_expired_raises() -> None:
@@ -70,7 +77,7 @@ async def test_resolve_expired_raises() -> None:
     uow = FakeUnitOfWork(links=FakeShortLinkRepository([expired]))
 
     with pytest.raises(LinkExpiredError):
-        await _resolver(uow).execute("expired")
+        await _resolver(uow).execute("expired", Visitor())
 
 
 async def test_stats_returns_link_details() -> None:
@@ -104,7 +111,7 @@ async def test_resolve_inactive_raises_not_found() -> None:
     uow = FakeUnitOfWork(links=FakeShortLinkRepository([link]))
 
     with pytest.raises(LinkNotFoundError):
-        await _resolver(uow).execute("abc123")
+        await _resolver(uow).execute("abc123", Visitor())
 
 
 async def test_create_retries_when_the_code_is_taken() -> None:
@@ -132,4 +139,6 @@ async def test_created_link_replaces_a_cached_missing_entry() -> None:
         REQUEST, uuid4()
     )
 
-    assert cache.entries["abc123"].target == LinkTarget("https://example.com/landing")
+    target = cache.entries["abc123"].target
+    assert target is not None
+    assert target.original_url == "https://example.com/landing"
