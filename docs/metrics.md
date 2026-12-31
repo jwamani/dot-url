@@ -81,4 +81,4 @@ Define it in `Metrics`, and keep labels to small fixed sets: never a short code,
 distinct value becomes its own time series, held in memory until the process stops.
 
 Metrics are served on a separate local port, so the public API never exposes them. With several
-workers each would need its own port; Phase 7 deals with that.
+containers, [each has its own port](deployment.md).

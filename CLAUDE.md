@@ -10,6 +10,8 @@ A URL shortener built to learn FastAPI and backend engineering, including behavi
 - `make fix`: apply safe lint fixes and formatting
 - `make loadtest`: redirect throughput and time per operation; run it with nothing else busy
 - `make metrics-up`: Prometheus and Grafana at localhost:3001 (see `docs/metrics.md`)
+- `make stack-up`, `make stack-test`: the whole service in containers at localhost:8080, and a check of it
+  (see `docs/deployment.md`)
 - `uv run alembic upgrade head`: apply migrations
 - `uv run uvicorn src.main:app --reload`: run locally (reads `.env`)
 - `uv run python -m src.worker`: write queued clicks to the database; run it next to the app
@@ -62,7 +64,7 @@ interfaces in `application/interfaces`, and `container.py` wires them together.
 - At most two files per commit, grouped so that each commit makes sense by itself.
 - Conventional messages: `feat(links): ...`, `fix(auth): ...`, `test: ...`, `chore: ...`.
 - No `Co-Authored-By` lines and no mention of AI tools in commits or pull requests.
-- One short-lived branch per phase, started from `main`. No branches on top of branches.
+- Few branches: about three at most, short-lived and started from `main`, never from each other.
 - Merge into `main` after each significant step that passes `make check`, then delete the branch.
   `main` always holds the latest working state.
 - Push only when asked.
