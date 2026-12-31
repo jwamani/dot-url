@@ -10,12 +10,15 @@ from uuid import UUID, uuid4
 from src.application.interfaces import (
     AbstractUnitOfWork,
     IApiKeyGenRepository,
+    IPasswordHasher,
     IShortLinkRepository,
     IUserRepository,
 )
 from src.application.interfaces.id_gen_repository import AbstractIdGenerator
 from src.domain.entities.short_link import ShortLink
 from src.domain.entities.user import User
+from src.domain.exceptions.link_exceptions import LinkAlreadyExistsError
+from src.domain.exceptions.user_exceptions import EmailAlreadyExistsError
 
 
 class FakeShortLinkRepository(IShortLinkRepository):
@@ -23,6 +26,8 @@ class FakeShortLinkRepository(IShortLinkRepository):
         self._by_code = {link.short_code: link for link in links or []}
 
     async def create_link(self, link: ShortLink) -> ShortLink:
+        if link.short_code in self._by_code:
+            raise LinkAlreadyExistsError(link.short_code)
         link.id = uuid4()
         self._by_code[link.short_code] = link
         return link
@@ -48,6 +53,8 @@ class FakeUserRepository(IUserRepository):
         self._rows = list(users or [])
 
     async def create_user(self, user: User) -> User:
+        if user.email in self._by_email:
+            raise EmailAlreadyExistsError(user.email)
         user.id = uuid4()
         self._rows.append(user)
         self._by_email[user.email] = user
@@ -59,8 +66,8 @@ class FakeUserRepository(IUserRepository):
     async def get_user_by_id(self, user_id: UUID) -> User | None:
         return next((user for user in self._rows if user.id == user_id), None)
 
-    async def get_user_by_api_key(self, api_key: str) -> User | None:
-        return next((user for user in self._rows if user.api_key_hash == api_key), None)
+    async def get_user_by_api_key_hash(self, api_key_hash: str) -> User | None:
+        return next((user for user in self._rows if user.api_key_hash == api_key_hash), None)
 
     async def update_user(self, user: User) -> User:
         for index, existing in enumerate(self._rows):
@@ -101,11 +108,11 @@ class FakeUnitOfWork(AbstractUnitOfWork):
 
 
 class FakeIdGenerator(AbstractIdGenerator):
-    def __init__(self, code: str = "abc123") -> None:
-        self._code = code
+    def __init__(self, *codes: str) -> None:
+        self._codes = iter(codes or ("abc123",))
 
     def generate(self, length: int = 6) -> str:
-        return self._code
+        return next(self._codes)
 
 
 class FakeApiKeyGen(IApiKeyGenRepository):
@@ -115,7 +122,12 @@ class FakeApiKeyGen(IApiKeyGenRepository):
         return self.key
 
     def hash_key(self, api_key: str) -> str:
-        return api_key
+        return f"hash of {api_key}"
 
     def verify_key(self, api_key: str, hashed_key: str) -> bool:
-        return api_key == hashed_key
+        return self.hash_key(api_key) == hashed_key
+
+
+class FakePasswordHasher(IPasswordHasher):
+    async def hash(self, password: str) -> str:
+        return f"hash of {password}"
