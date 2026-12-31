@@ -1,4 +1,4 @@
-.PHONY: check lint format-check types test fix
+.PHONY: check lint format-check types test loadtest fix
 
 # Run the gates in parallel with: make -j4 check
 check: lint format-check types test
@@ -14,6 +14,10 @@ types:
 
 test:
 	uv run --no-sync pytest -q
+
+# Needs Docker and wrk; run it with nothing else using the machine.
+loadtest:
+	uv run --no-sync python -m loadtests.redirects
 
 fix:
 	uv run --no-sync ruff check --fix .
