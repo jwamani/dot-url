@@ -32,8 +32,3 @@ class IShortLinkRepository(ABC):
     async def delete_link(self, code: str) -> None:
         """Delete a short link by its code"""
         pass
-
-    @abstractmethod
-    async def increment_clicks(self, code: str) -> None:
-        """Increment the click count for a short link"""
-        pass
