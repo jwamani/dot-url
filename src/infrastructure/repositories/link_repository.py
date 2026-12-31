@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.application.interfaces.link_repository import IShortLinkRepository
@@ -61,10 +61,11 @@ class ShortLinkRepository(IShortLinkRepository):
             await self._session.delete(model)
 
     async def increment_clicks(self, code: str) -> None:
-        result = await self._session.execute(
-            select(ShortLinkModel).where(ShortLinkModel.short_code == code)
+        # Postgres does the addition while holding the row lock. Reading the count here
+        # and writing it back would lose clicks that arrive at the same time.
+        await self._session.execute(
+            update(ShortLinkModel)
+            .where(ShortLinkModel.short_code == code)
+            .values(click_count=ShortLinkModel.click_count + 1)
+            .execution_options(synchronize_session=False)
         )
-        model = result.scalar_one_or_none()
-        if model:
-            model.click_count += 1
-            await self._session.flush()
