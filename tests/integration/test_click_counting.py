@@ -8,11 +8,13 @@ import asyncio
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from src.application.link_lookup import LinkLookup
 from src.application.use_cases.resolve_short_link import ResolveShortLink
 from src.infrastructure.database.unit_of_work import UnitOfWork
 from src.infrastructure.observability.metrics import Metrics
 from src.infrastructure.repositories.link_repository import ShortLinkRepository
 from tests.integration.conftest import LinkFactory
+from tests.unit.fakes import FakeLinkCache
 
 SessionFactory = async_sessionmaker[AsyncSession]
 
@@ -61,8 +63,11 @@ async def test_concurrent_redirects_are_all_counted(
 
     metrics = Metrics()
 
-    await asyncio.gather(
-        *(ResolveShortLink(UnitOfWork(session_factory, metrics)).execute(code) for _ in range(50))
-    )
+    def new_uow() -> UnitOfWork:
+        return UnitOfWork(session_factory, metrics)
+
+    lookup = LinkLookup(new_uow, FakeLinkCache())
+
+    await asyncio.gather(*(ResolveShortLink(new_uow(), lookup).execute(code) for _ in range(50)))
 
     assert await _click_count(session_factory, code) == 50
