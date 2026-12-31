@@ -3,16 +3,14 @@ import asyncio
 from argon2 import PasswordHasher
 
 from src.application.interfaces.password_hasher import IPasswordHasher
-
-# Each hash uses 64 MiB by design, so this also caps the memory a burst of signups can take.
-MAX_CONCURRENT_HASHES = 4
+from src.infrastructure.limits.bulkhead import Bulkhead
 
 
 class Argon2PasswordHasher(IPasswordHasher):
-    def __init__(self) -> None:
+    def __init__(self, bulkhead: Bulkhead) -> None:
         self._hasher = PasswordHasher()
-        self._slots = asyncio.Semaphore(MAX_CONCURRENT_HASHES)
+        self._bulkhead = bulkhead
 
     async def hash(self, password: str) -> str:
-        async with self._slots:
+        async with self._bulkhead.slot():
             return await asyncio.to_thread(self._hasher.hash, password)
