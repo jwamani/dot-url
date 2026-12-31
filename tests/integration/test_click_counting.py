@@ -1,73 +1,97 @@
-"""Clicks that arrive at the same time must all be counted.
+"""Clicks that arrive at the same time must all be counted, and each only once.
 
 See docs/learning/01-lost-updates.md for the full explanation.
 """
 
 import asyncio
+from datetime import UTC, datetime
+from uuid import UUID, uuid4
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from src.application.link_lookup import LinkLookup
-from src.application.use_cases.resolve_short_link import ResolveShortLink
-from src.infrastructure.database.unit_of_work import UnitOfWork
-from src.infrastructure.observability.metrics import Metrics
-from src.infrastructure.repositories.link_repository import ShortLinkRepository
+from src.domain.entities.click import Click
+from src.infrastructure.repositories.click_repository import ClickRepository
 from tests.integration.conftest import LinkFactory
-from tests.unit.fakes import FakeLinkCache
 
 SessionFactory = async_sessionmaker[AsyncSession]
 
 
-async def _click(session_factory: SessionFactory, code: str) -> None:
+def _click(link_id: UUID | None) -> Click:
+    assert link_id is not None
+    return Click(id=uuid4(), link_id=link_id, clicked_at=datetime.now(UTC))
+
+
+async def _record(session_factory: SessionFactory, *clicks: Click) -> int:
     async with session_factory.begin() as session:
-        await ShortLinkRepository(session).increment_clicks(code)
+        return await ClickRepository(session).record(clicks)
 
 
 async def _wait_for_blocked_query(session_factory: SessionFactory) -> None:
     """Return once some query is waiting for a lock that another transaction holds."""
     async with asyncio.timeout(5), session_factory() as session:
         # Postgres cannot signal that a query is blocked, so polling is the only way.
-        while not await session.scalar(text("SELECT count(*) FROM pg_locks WHERE NOT granted")):  # noqa: ASYNC110
+        while not await session.scalar(  # noqa: ASYNC110
+            text("SELECT count(*) FROM pg_locks WHERE NOT granted")
+        ):
             await asyncio.sleep(0.01)
 
 
-async def _click_count(session_factory: SessionFactory, code: str) -> int:
+async def _totals(session_factory: SessionFactory) -> tuple[int, int]:
+    """Return the sum of the links' totals and the number of stored clicks."""
     async with session_factory() as session:
-        link = await ShortLinkRepository(session).get_by_code(code)
-    assert link is not None
-    return link.click_count
+        total = await session.scalar(text("SELECT sum(click_count) FROM short_links"))
+        stored = await session.scalar(text("SELECT count(*) FROM link_clicks"))
+    return total or 0, stored or 0
 
 
 async def test_overlapping_clicks_are_both_counted(
     session_factory: SessionFactory, link_factory: LinkFactory
 ) -> None:
     """Force the one interleaving that loses an update, instead of hoping for it."""
-    code = (await link_factory()).short_code
+    link = await link_factory()
 
     async with session_factory.begin() as first:
-        await ShortLinkRepository(first).increment_clicks(code)
+        await ClickRepository(first).record([_click(link.id)])
         # The first click is written but not committed, so the second cannot see it
         # and has to wait for its row lock.
-        second = asyncio.create_task(_click(session_factory, code))
+        second = asyncio.create_task(_record(session_factory, _click(link.id)))
         await _wait_for_blocked_query(session_factory)
     await second
 
-    assert await _click_count(session_factory, code) == 2
+    assert await _totals(session_factory) == (2, 2)
 
 
-async def test_concurrent_redirects_are_all_counted(
+async def test_batches_with_the_same_links_do_not_deadlock(
     session_factory: SessionFactory, link_factory: LinkFactory
 ) -> None:
-    code = (await link_factory()).short_code
+    links = [await link_factory() for _ in range(20)]
+    clicks = [_click(link.id) for link in links]
+    again = [_click(link.id) for link in reversed(links)]
 
-    metrics = Metrics()
+    async with asyncio.timeout(10):
+        await asyncio.gather(
+            *(_record(session_factory, *batch) for batch in (clicks, again) for _ in range(5))
+        )
 
-    def new_uow() -> UnitOfWork:
-        return UnitOfWork(session_factory, metrics)
+    # Every batch was sent five times, but each click counts once.
+    assert await _totals(session_factory) == (40, 40)
 
-    lookup = LinkLookup(new_uow, FakeLinkCache())
 
-    await asyncio.gather(*(ResolveShortLink(new_uow(), lookup).execute(code) for _ in range(50)))
+async def test_repeated_click_is_counted_once(
+    session_factory: SessionFactory, link_factory: LinkFactory
+) -> None:
+    click = _click((await link_factory()).id)
 
-    assert await _click_count(session_factory, code) == 50
+    assert await _record(session_factory, click) == 1
+    assert await _record(session_factory, click) == 0
+    assert await _totals(session_factory) == (1, 1)
+
+
+async def test_click_on_a_deleted_link_does_not_block_the_batch(
+    session_factory: SessionFactory, link_factory: LinkFactory
+) -> None:
+    link = await link_factory()
+
+    assert await _record(session_factory, _click(uuid4()), _click(link.id)) == 1
+    assert await _totals(session_factory) == (1, 1)
