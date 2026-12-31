@@ -4,7 +4,11 @@ from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
 from src.domain.exceptions.limit_exceptions import RateLimitExceededError, ServiceUnavailableError
-from src.domain.exceptions.link_exceptions import LinkExpiredError, LinkNotFoundError
+from src.domain.exceptions.link_exceptions import (
+    InvalidCursorError,
+    LinkExpiredError,
+    LinkNotFoundError,
+)
 from src.domain.exceptions.user_exceptions import EmailAlreadyExistsError, InvalidApiKeyError
 
 
@@ -45,6 +49,14 @@ def register_exception_handlers(app: FastAPI) -> None:
             status_code=status.HTTP_404_NOT_FOUND,
             code="link_not_found",
             message="Link not found.",
+        )
+
+    @app.exception_handler(InvalidCursorError)
+    async def invalid_cursor_handler(_request: Request, _exc: InvalidCursorError) -> JSONResponse:
+        return error_response(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            code="invalid_cursor",
+            message="The cursor is not valid. Use next_cursor from the previous page.",
         )
 
     @app.exception_handler(LinkExpiredError)
