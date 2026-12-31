@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from src.application.use_cases.resolve_short_link import ResolveShortLink
 from src.infrastructure.database.unit_of_work import UnitOfWork
+from src.infrastructure.observability.metrics import Metrics
 from src.infrastructure.repositories.link_repository import ShortLinkRepository
 from tests.integration.conftest import LinkFactory
 
@@ -58,8 +59,10 @@ async def test_concurrent_redirects_are_all_counted(
 ) -> None:
     code = (await link_factory()).short_code
 
+    metrics = Metrics()
+
     await asyncio.gather(
-        *(ResolveShortLink(UnitOfWork(session_factory)).execute(code) for _ in range(50))
+        *(ResolveShortLink(UnitOfWork(session_factory, metrics)).execute(code) for _ in range(50))
     )
 
     assert await _click_count(session_factory, code) == 50
