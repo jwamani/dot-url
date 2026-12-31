@@ -1,10 +1,12 @@
 from uuid import UUID
 
 from sqlalchemy import select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.application.interfaces.link_repository import IShortLinkRepository
 from src.domain.entities.short_link import ShortLink
+from src.domain.exceptions.link_exceptions import LinkAlreadyExistsError
 from src.infrastructure.models.short_link import ShortLink as ShortLinkModel
 
 
@@ -17,6 +19,7 @@ def _to_entity(model: ShortLinkModel) -> ShortLink:
         click_count=model.click_count,
         created_at=model.created_at,
         expires_at=model.expires_at,
+        is_active=model.is_active,
     )
 
 
@@ -25,15 +28,23 @@ class ShortLinkRepository(IShortLinkRepository):
         self._session = session
 
     async def create_link(self, link: ShortLink) -> ShortLink:
-        model = ShortLinkModel(
-            user_id=link.user_id,
-            short_code=link.short_code,
-            original_url=link.original_url,
-            click_count=link.click_count,
-            expires_at=link.expires_at,
+        # A conflict inserts nothing instead of failing, so the transaction stays usable
+        # and the caller can retry with another code.
+        model = await self._session.scalar(
+            insert(ShortLinkModel)
+            .values(
+                user_id=link.user_id,
+                short_code=link.short_code,
+                original_url=link.original_url,
+                click_count=link.click_count,
+                expires_at=link.expires_at,
+                is_active=link.is_active,
+            )
+            .on_conflict_do_nothing(index_elements=[ShortLinkModel.short_code])
+            .returning(ShortLinkModel)
         )
-        self._session.add(model)
-        await self._session.flush()
+        if model is None:
+            raise LinkAlreadyExistsError(f"Short code '{link.short_code}' is taken")
         return _to_entity(model)
 
     async def get_by_code(self, code: str) -> ShortLink | None:

@@ -9,7 +9,7 @@ from ...domain.entities.short_link import ShortLink
 class IShortLinkRepository(ABC):
     @abstractmethod
     async def create_link(self, link: ShortLink) -> ShortLink:
-        """Create a new short link"""
+        """Create a new short link, or raise LinkAlreadyExistsError if the code is taken"""
         pass
 
     @abstractmethod
