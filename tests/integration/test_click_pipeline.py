@@ -8,13 +8,14 @@ from uuid import UUID, uuid4
 import pytest
 from redis.asyncio import Redis
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from src.application.click_writer import ClickWriter
 from src.domain.entities.click import Click
 from src.infrastructure.cache.circuit_breaker import CircuitBreaker
 from src.infrastructure.cache.connection import create_redis
 from src.infrastructure.clicks.encoding import STREAM
+from src.infrastructure.clicks.partitions import ClickPartitions
 from src.infrastructure.clicks.redis_click_consumer import RedisClickConsumer
 from src.infrastructure.clicks.redis_click_queue import RedisClickQueue
 from src.infrastructure.database.unit_of_work import UnitOfWork
@@ -136,11 +137,16 @@ async def test_unreadable_click_does_not_block_the_others(
 
 
 async def test_worker_recovers_when_redis_loses_everything(
-    redis: Redis, new_uow: UowFactory, link_id: UUID, db_session: AsyncSession
+    db_engine: AsyncEngine,
+    redis: Redis,
+    new_uow: UowFactory,
+    link_id: UUID,
+    db_session: AsyncSession,
 ) -> None:
     consumer, stop = RedisClickConsumer(redis, "worker"), asyncio.Event()
+    partitions = ClickPartitions(db_engine, keep_months=12)
     worker = asyncio.create_task(
-        write_until_stopped(ClickWriter(consumer, new_uow), consumer, Metrics(), stop)
+        write_until_stopped(ClickWriter(consumer, new_uow), consumer, partitions, Metrics(), stop)
     )
     queue = _queue(redis)
     await queue.add(_click(link_id))

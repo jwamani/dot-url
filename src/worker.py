@@ -6,6 +6,7 @@ import os
 import signal
 import socket
 from contextlib import suppress
+from time import monotonic
 
 from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
@@ -15,6 +16,7 @@ from src.config.logging_conf import setup_logging
 from src.container import Container
 from src.domain.exceptions.limit_exceptions import ServiceUnavailableError
 from src.infrastructure.cache.connection import create_redis
+from src.infrastructure.clicks.partitions import ClickPartitions
 from src.infrastructure.clicks.redis_click_consumer import BATCH_SIZE, RedisClickConsumer
 from src.infrastructure.observability.metrics import Metrics
 from src.infrastructure.observability.server import metrics_server
@@ -27,23 +29,44 @@ REDIS_TIMEOUT_SECONDS = 5.0
 # small ones. It is also about how far the totals lag behind.
 COLLECT_SECONDS = 0.2
 RETRY_SECONDS = 1.0
+MAINTENANCE_SECONDS = 3600.0
+MAINTENANCE_RETRY_SECONDS = 60.0
 # A batch that is stopped has to start again, so give it plenty of time.
 QUERY_TIMEOUT_SECONDS = 30.0
 
 
+async def maintain(partitions: ClickPartitions) -> float:
+    """Look after the partitions, and return how many seconds later to do it again."""
+    try:
+        await partitions.maintain()
+    except (SQLAlchemyError, OSError):
+        # No reason to stop writing clicks: there are partitions for months to come.
+        logger.exception("Could not maintain the partitions")
+        return MAINTENANCE_RETRY_SECONDS
+    return MAINTENANCE_SECONDS
+
+
 async def write_until_stopped(
-    writer: ClickWriter, consumer: RedisClickConsumer, metrics: Metrics, stop: asyncio.Event
+    writer: ClickWriter,
+    consumer: RedisClickConsumer,
+    partitions: ClickPartitions,
+    metrics: Metrics,
+    stop: asyncio.Event,
 ) -> None:
     async def pause(seconds: float) -> None:
         with suppress(TimeoutError):
             await asyncio.wait_for(stop.wait(), seconds)
 
     ready = False
+    next_maintenance = 0.0
     while not stop.is_set():
         try:
             if not ready:
                 await consumer.prepare()
+                next_maintenance = 0.0
                 ready = True
+            if monotonic() >= next_maintenance:
+                next_maintenance = monotonic() + await maintain(partitions)
             written = await writer.write_batch()
             metrics.clicks_written.inc(written)
             metrics.click_queue_length.set(await consumer.queue_length())
@@ -73,7 +96,7 @@ async def main() -> None:
 
     with metrics_server(metrics, settings.metrics_host, settings.worker_metrics_port):
         logger.info("Click worker started.")
-        await write_until_stopped(writer, consumer, metrics, stop)
+        await write_until_stopped(writer, consumer, container.click_partitions(), metrics, stop)
     await redis.aclose()
     await container.engine().dispose()
     logger.info("Click worker stopped.")
