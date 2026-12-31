@@ -1,4 +1,5 @@
-.PHONY: check lint format-check types test loadtest metrics-up metrics-down stack-up stack-down stack-test fix
+.PHONY: check lint format-check types test loadtest metrics-up metrics-down stack-up stack-down stack-test \
+	backup backup-test restore fix
 
 # Run the gates in parallel with: make -j4 check
 check: lint format-check types test
@@ -27,9 +28,10 @@ metrics-down:
 	docker compose -f observability/compose.yaml down
 
 STACK = docker compose -f deploy/compose.yaml
+export BACKUP_USER := $(shell id -u):$(shell id -g)
 
 # The whole service in containers, at http://localhost:8080
-stack-up: deploy/.env
+stack-up: deploy/.env | deploy/backups
 	$(STACK) up -d --build --wait
 
 # Keeps the data
@@ -38,6 +40,21 @@ stack-down:
 
 stack-test:
 	uv run --no-sync python deploy/smoke_test.py
+
+# Backups also run by themselves; this makes one now
+backup:
+	$(STACK) exec -T backup /bin/sh /backup.sh once
+
+# Restore the newest backup into a throwaway database
+backup-test:
+	deploy/backup_test.sh
+
+# Replace the live data: make restore BACKUP=latest, or a file name from deploy/backups
+restore:
+	deploy/restore.sh "$(BACKUP)"
+
+deploy/backups:
+	mkdir -m 700 $@
 
 # Random secrets, created once and readable only by you
 deploy/.env:
