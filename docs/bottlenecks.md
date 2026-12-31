@@ -7,7 +7,7 @@ Everything known to limit the service, with evidence, so that we choose work by 
 
 | # | Bottleneck | Evidence | Effort | Decision |
 | --- | --- | --- | --- | --- |
-| 1 | [Connections are reopened constantly](#1-connections-are-reopened-constantly) | 28% of CPU; popular links 445 → 690 req/s without it | Minutes | **Do first** |
+| 1 | [Connections are reopened constantly](#1-connections-are-reopened-constantly) | 28% of CPU; popular links 445 → 690 req/s without it | Minutes | **Done** |
 | 2 | [Clicks are written inside the request](#2-clicks-are-written-inside-the-request) | Popular links 2,463 req/s without it | Large | **Phase 3** |
 | 3 | [One row per link takes every click](#3-one-row-per-link-takes-every-click) | About 300 req/s with 1, 2 or 4 processes | Solved by 2 | **Phase 3** |
 | 4 | [Only one CPU core is used](#4-only-one-cpu-core-is-used) | 4 processes: 666 → 1,802 req/s | Medium | After Phase 3 |
@@ -39,8 +39,8 @@ One process serving 1,000 popular links, sampled while it was at 100% of a core:
 
 ### 1. Connections are reopened constantly
 
-The pool keeps 5 connections and may open 10 temporary ones (`POOL_SIZE` and `MAX_OVERFLOW` in
-`connection.py`; these are SQLAlchemy's defaults, which we wrote down without questioning). A temporary
+**Fixed.** The pool kept 5 connections and could open 10 temporary ones (SQLAlchemy's defaults, which we
+had written down without questioning). A temporary
 connection is closed when it is returned and nobody is waiting. With between 5 and 15 requests at a time,
 that happens constantly.
 
@@ -58,8 +58,9 @@ Two more pairs of runs gave 445 → 690 and 391 → 666. Spread traffic (394 →
 It is worst at moderate load: with only 10 requests at a time, a cached redirect used 3,867 µs of CPU
 instead of the roughly 1,100 µs its parts add up to.
 
-- **Fix:** keep all 15 connections (`POOL_SIZE = 15`, `MAX_OVERFLOW = 0`), and count opened connections in a
-  metric so that this cannot hide again.
+- **Fix:** keep all 15 connections, and count opened connections in `db_connections_opened_total` so that
+  this cannot hide again. Two runs afterwards: spread 386 and 361 req/s, popular links 675 and 647, hot
+  link 323 and 332.
 - **Cost:** 15 connections per process stay open. Postgres allows 100 by default, which matters for item 4.
 
 ### 2. Clicks are written inside the request
@@ -94,9 +95,14 @@ An update locks its row until the commit, so clicks on one link are handled one 
 | 2 | 1,253 req/s | 282 req/s |
 | 4 | 1,802 req/s | 323 req/s |
 
-(With a steady pool.) More hardware does not move the right-hand column. This limit is in the design.
+(With a steady pool.) The lock is held from the update until the commit, about 3.3 ms, so the most that one
+link can take is 1 ÷ 3.3 ms, about 300 clicks per second. The number of processes is not in that formula:
+more hardware only makes the queue longer. This limit is in the design.
 
-- **Fix:** Phase 3 turns hundreds of clicks on a link into a single update.
+There are three ways out: hold the lock for less time (the ceiling moves a little), split the count over
+several rows (ten rows, about ten times the ceiling), or take the lock less often.
+
+- **Fix:** the third. Phase 3 turns hundreds of clicks on a link into a single update.
 
 ### 4. Only one CPU core is used
 
@@ -151,8 +157,8 @@ Postgres causes no errors. Not worth giving up.
 
 ## Order of work
 
-1. **Now: item 1.** Two numbers and a metric, for the largest gain per line of code in the project. Phase 3
-   also has to be measured against a healthy baseline.
+1. **Done: item 1.** Two numbers and a metric, for the largest gain per line of code in the project. Phase 3
+   is measured against this healthier baseline.
 2. **Next: Phase 3**, for items 2, 3 and 5, starting with the redundant `link_clicks` index.
 3. **Then item 4**, once each process is efficient.
 4. **Phases 4 and 5** for the rest.

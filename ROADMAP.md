@@ -75,15 +75,22 @@ smaller change than that proves nothing without more runs. Compare Phase 2 with 
 | 1,000 popular links | 492, 499 | 399, 461 | 2,463 |
 | One hot link | 285, 315 | 310, 361 | 3,024 |
 
-The click write outweighs everything the cache saves ([lesson](docs/learning/03-caching.md)). **Release this
-together with Phase 3**, whose target is the last column.
+The click write outweighs everything the cache saves ([lesson](docs/learning/03-caching.md)). Phase 3's
+target is the last column. The pool fix below has since made popular links faster than before the cache;
+links that are not cached stay slower until Phase 3.
 
 ## Before Phase 3
 
 [Bottlenecks](docs/bottlenecks.md) lists what limits the service, with evidence and priorities.
 
-- [ ] Keep a steady connection pool, and count opened connections in a metric
-- [ ] Measure a new baseline
+- [x] Keep a steady connection pool, and count opened connections in a metric
+- [x] Measure a new baseline
+
+| Workload (two runs) | Requests/s | p50 | p99 |
+| --- | --- | --- | --- |
+| Spread | 386, 361 | 114, 124 ms | 345, 352 ms |
+| 1,000 popular links | 675, 647 | 64, 68 ms | 195, 181 ms |
+| One hot link | 323, 332 | 138, 132 ms | 307, 316 ms |
 
 ## Phase 3: Click pipeline
 
