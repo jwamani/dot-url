@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import Callable
 from types import TracebackType
 
@@ -11,6 +12,8 @@ from src.infrastructure.observability.metrics import Metrics
 from src.infrastructure.repositories.click_repository import ClickRepository
 from src.infrastructure.repositories.link_repository import ShortLinkRepository
 from src.infrastructure.repositories.user_repository import UserRepository
+
+CONNECTION_TIMEOUT_SECONDS = 2.0
 
 # Postgres stopped the query at its time limit, or is starting or stopping.
 _UNAVAILABLE = frozenset({"57014", "57P01", "57P02", "57P03"})
@@ -43,7 +46,10 @@ class UnitOfWork(AbstractUnitOfWork):
         with self._metrics.time_db("acquire"):
             await self._bulkhead.acquire()
             try:
-                await self._session.connection()
+                # Checking an old connection and opening a new one have time limits of their own,
+                # but on a frozen server they add up: close, connect, and try again.
+                async with asyncio.timeout(CONNECTION_TIMEOUT_SECONDS):
+                    await self._session.connection()
             except BaseException as error:
                 await self._finish(error)
                 if _is_unavailable(error):
