@@ -28,7 +28,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     with metrics_server(metrics, container.config().metrics_port):
         logger.info("Application startup complete.")
         yield
-    logger.info("Shutting down: Closing database connection...")
+    logger.info("Shutting down: Closing database and cache connections...")
+    await container.redis().aclose()
     await engine.dispose()
 
 
