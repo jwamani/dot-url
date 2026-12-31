@@ -66,6 +66,11 @@ histogram buckets in `metrics.py`.
 - **One hot link:** there is CPU to spare. Every request holds a connection while it waits for the
   same row lock, so the pool runs dry. A bigger pool would only lengthen the queue for the lock.
 
+**Correction, found later:** for spread traffic, the pool was part of the cause after all. Temporary
+connections were being reopened constantly, and logging in to Postgres costs a lot of CPU. "The CPU is
+full" was right, but the next question should have been "full of what?", which takes a profiler. See
+[bottlenecks](bottlenecks.md#1-connections-are-reopened-constantly).
+
 ## Adding a metric
 
 Define it in `Metrics`, and keep labels to small fixed sets: never a short code, user id or URL. Each
