@@ -79,3 +79,16 @@ async def test_failures_return_every_connection(impatient_engine: AsyncEngine) -
     assert {type(result) for result in results} == {ServiceUnavailableError}
     async with asyncio.timeout(2), unit_of_work(sessions, metrics):
         pass
+
+
+async def test_errors_never_contain_the_values_of_a_query(impatient_engine: AsyncEngine) -> None:
+    """Errors end up in the log, and values can be email addresses and password hashes."""
+    async with impatient_engine.connect() as connection:
+        with pytest.raises(ProgrammingError) as error:
+            await connection.execute(
+                text("INSERT INTO nowhere (email) VALUES (:email)"),
+                {"email": "someone@example.com"},
+            )
+
+    assert "nowhere" in str(error.value)
+    assert "someone@example.com" not in str(error.value)
