@@ -31,15 +31,7 @@ class CreateShortLink:
             # Replaces a cached "missing" left by someone who tried the code before it existed.
             await self._cache.put(created.short_code, target)
 
-        return ShortLinkResponse(
-            id=str(created.id) if created.id is not None else "",
-            user_id=str(created.user_id) if created.user_id is not None else None,
-            original_url=created.original_url,
-            short_code=created.short_code,
-            click_count=created.click_count,
-            expires_at=created.expires_at,
-            created_at=created.created_at,
-        )
+        return ShortLinkResponse.from_entity(created)
 
     async def _create_with_free_code(
         self, uow: AbstractUnitOfWork, original_url: str, user_id: UUID

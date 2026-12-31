@@ -15,12 +15,4 @@ class GetLinkStats:
             # Someone else's link looks the same as a missing one, so codes cannot be probed.
             if link is None or link.user_id != user_id:
                 raise LinkNotFoundError(f"Link '{code}' not found")
-        return ShortLinkResponse(
-            id=str(link.id) if link.id is not None else "",
-            user_id=str(link.user_id) if link.user_id is not None else None,
-            original_url=link.original_url,
-            short_code=link.short_code,
-            click_count=link.click_count,
-            expires_at=link.expires_at,
-            created_at=link.created_at,
-        )
+        return ShortLinkResponse.from_entity(link)
