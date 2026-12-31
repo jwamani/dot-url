@@ -38,6 +38,10 @@ Now add up a redirect:
 The lookup became ten times cheaper, but it was never the expensive part. That is **Amdahl's law**: speeding
 up one part cannot save more than that part cost. And a cache that mostly misses is pure extra work.
 
+Later we found another cost, hidden inside "with its transaction": the pool keeps
+[reopening connections](../bottlenecks.md#1-connections-are-reopened-constantly), and a miss, with two
+transactions, uses the pool twice.
+
 ## Why keep it?
 
 Removing the click write from the request, as an experiment, gives:
