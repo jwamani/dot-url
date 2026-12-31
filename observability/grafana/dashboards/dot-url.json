@@ -666,6 +666,53 @@
           "legendFormat": "written by the worker"
         }
       ]
+    },
+    {
+      "id": 14,
+      "title": "Refused per second, by reason",
+      "description": "Work turned away to protect the rest. too_many_requests: the process is full. database, password_hashing: that part is slow. signup_limit, api_limit: one visitor asks too much.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 48
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "custom": {
+            "showPoints": "never",
+            "lineWidth": 2
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (reason) (rate(requests_refused_total{app=~\"$app\"}[$__rate_interval]))",
+          "legendFormat": "{{reason}}"
+        }
+      ]
     }
   ]
 }

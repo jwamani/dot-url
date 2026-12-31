@@ -1,4 +1,4 @@
-.PHONY: check lint format-check types test loadtest metrics-up metrics-down stack-up stack-down stack-test \
+.PHONY: check lint format-check types test loadtest overload metrics-up metrics-down stack-up stack-down stack-test \
 	backup backup-test restore fix
 
 # Run the gates in parallel with: make -j4 check
@@ -19,6 +19,10 @@ test:
 # Needs Docker and wrk; run it with nothing else using the machine.
 loadtest:
 	uv run --no-sync python -m loadtests.redirects
+
+# What visitors get when there is too much to do, or when Postgres or Redis hangs
+overload:
+	uv run --no-sync python -m loadtests.overload
 
 # Prometheus and Grafana; the dashboard is at http://localhost:3001
 metrics-up:
