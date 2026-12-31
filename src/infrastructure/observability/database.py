@@ -1,9 +1,9 @@
 from time import perf_counter
 
 from sqlalchemy import Connection, event
-from sqlalchemy.engine.interfaces import DBAPICursor
+from sqlalchemy.engine.interfaces import DBAPIConnection, DBAPICursor
 from sqlalchemy.ext.asyncio import AsyncEngine
-from sqlalchemy.pool import QueuePool
+from sqlalchemy.pool import ConnectionPoolEntry, QueuePool
 
 from src.infrastructure.observability.metrics import Metrics
 
@@ -45,6 +45,11 @@ def observe_queries(engine: AsyncEngine, metrics: Metrics) -> None:
 
 def observe_pool(engine: AsyncEngine, metrics: Metrics, limit: int) -> None:
     """Report the pool's connections. The numbers are read when Prometheus asks for them."""
+
+    @event.listens_for(engine.sync_engine, "connect")
+    def _count(_connection: DBAPIConnection, _record: ConnectionPoolEntry) -> None:
+        metrics.db_connections_opened.inc()
+
     pool = engine.pool
     if not isinstance(pool, QueuePool):
         raise TypeError(f"Cannot count the connections of a {type(pool).__name__}")

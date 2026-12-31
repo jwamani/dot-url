@@ -58,6 +58,11 @@ class Metrics:
             registry=self.registry,
         )
 
+        self.db_connections_opened = Counter(
+            "db_connections_opened",
+            "Connections opened to the database; each one costs a slow login",
+            registry=self.registry,
+        )
         self.cache_duration = Histogram(
             "cache_operation_duration_seconds",
             "Time spent waiting for the cache",
