@@ -4,6 +4,7 @@ import asyncio
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from time import perf_counter
+from uuid import uuid4
 
 import pytest
 from redis.asyncio import Redis
@@ -15,7 +16,7 @@ from src.infrastructure.cache.connection import create_redis
 from src.infrastructure.cache.redis_link_cache import RedisLinkCache
 from src.infrastructure.observability.metrics import Metrics
 
-TARGET = LinkTarget("https://example.com", datetime(2030, 1, 2, 3, 4, 5, 678, tzinfo=UTC))
+TARGET = LinkTarget(uuid4(), "https://example.com", datetime(2030, 1, 2, 3, 4, 5, 678, tzinfo=UTC))
 
 
 def _cache(redis: Redis, metrics: Metrics | None = None) -> RedisLinkCache:
@@ -53,7 +54,7 @@ async def test_remembers_a_link_exactly(redis: Redis) -> None:
     await cache.put("abc123", TARGET)
 
     assert await cache.get("abc123") == CachedLookup(TARGET)
-    assert 0 < await redis.ttl("link:v1:abc123") <= 300
+    assert 0 < await redis.ttl("link:v2:abc123") <= 300
 
 
 async def test_remembers_a_missing_link_briefly(redis: Redis) -> None:
@@ -62,7 +63,7 @@ async def test_remembers_a_missing_link_briefly(redis: Redis) -> None:
     await cache.put("abc123", None)
 
     assert await cache.get("abc123") == CachedLookup(None)
-    assert 0 < await redis.ttl("link:v1:abc123") <= 30
+    assert 0 < await redis.ttl("link:v2:abc123") <= 30
 
 
 async def test_late_missing_answer_does_not_hide_a_new_link(redis: Redis) -> None:

@@ -1,13 +1,14 @@
 """Tests for finding links through the cache."""
 
 import asyncio
+from uuid import uuid4
 
 from src.application.link_lookup import LinkLookup
 from src.domain.entities.link_target import LinkTarget
 from src.domain.entities.short_link import ShortLink
 from tests.unit.fakes import FakeLinkCache, FakeShortLinkRepository, FakeUnitOfWork
 
-TARGET = LinkTarget("https://example.com")
+TARGET = LinkTarget(uuid4(), "https://example.com")
 
 
 def _repository() -> FakeShortLinkRepository:
@@ -17,6 +18,7 @@ def _repository() -> FakeShortLinkRepository:
         original_url=TARGET.original_url,
         click_count=0,
         created_at=None,
+        id=TARGET.link_id,
     )
     return FakeShortLinkRepository([link])
 
