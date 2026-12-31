@@ -7,6 +7,8 @@ from src.domain.entities.click import Click
 # Raise the version when the stored format changes.
 STREAM = "clicks:v1"
 FIELD = b"click"
+# Only for visits that are traced.
+TRACE_FIELD = b"trace"
 
 
 def encode(click: Click) -> str:

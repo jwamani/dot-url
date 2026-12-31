@@ -6,8 +6,9 @@ from redis.exceptions import RedisError
 from src.application.interfaces.click_queue import IClickQueue
 from src.domain.entities.click import Click
 from src.infrastructure.cache.circuit_breaker import CircuitBreaker
-from src.infrastructure.clicks.encoding import FIELD, STREAM, encode
+from src.infrastructure.clicks.encoding import FIELD, STREAM, TRACE_FIELD, encode
 from src.infrastructure.observability.metrics import Metrics
+from src.infrastructure.observability.tracing import current_trace
 
 logger = logging.getLogger(__name__)
 
@@ -17,7 +18,7 @@ MAX_QUEUED_CLICKS = 100_000
 
 _ADD_UNLESS_FULL = """
 if redis.call('XLEN', KEYS[1]) >= tonumber(ARGV[1]) then return 0 end
-redis.call('XADD', KEYS[1], '*', ARGV[2], ARGV[3])
+redis.call('XADD', KEYS[1], '*', unpack(ARGV, 2))
 return 1
 """
 
@@ -45,7 +46,10 @@ class RedisClickQueue(IClickQueue):
             return "skipped"
         try:
             with self._metrics.time_cache("queue_click"):
-                added = await self._add(keys=[STREAM], args=[self._limit, FIELD, encode(click)])
+                fields: list[str | bytes] = [FIELD, encode(click)]
+                if (trace := current_trace()) is not None:
+                    fields += [TRACE_FIELD, trace]
+                added = await self._add(keys=[STREAM], args=[self._limit, *fields])
         except RedisError as error:
             if self._breaker.record_failure():
                 logger.warning("Redis is unavailable, writing clicks directly: %s", error)
