@@ -65,16 +65,3 @@ async def test_delete_link(db_session: AsyncSession) -> None:
     await db_session.commit()
 
     assert await repo.get_by_code("abc123") is None
-
-
-async def test_increment_clicks(db_session: AsyncSession) -> None:
-    repo = ShortLinkRepository(db_session)
-    await repo.create_link(_link())
-    await db_session.commit()
-
-    await repo.increment_clicks("abc123")
-    await db_session.commit()
-
-    found = await repo.get_by_code("abc123")
-    assert found is not None
-    assert found.click_count == 1

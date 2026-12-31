@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from src.application.click_recorder import ClickRecorder, Visitor
 from src.application.link_lookup import LinkLookup
 from src.application.use_cases.resolve_short_link import ResolveShortLink
 from src.infrastructure.database.connection import (
@@ -17,7 +18,7 @@ from src.infrastructure.database.connection import (
 from src.infrastructure.database.unit_of_work import UnitOfWork
 from src.infrastructure.observability.metrics import Metrics
 from tests.integration.conftest import LinkFactory
-from tests.unit.fakes import FakeLinkCache
+from tests.unit.fakes import FakeClickQueue, FakeLinkCache
 
 
 @pytest.fixture
@@ -32,11 +33,16 @@ async def observed_engine(database_url: str, metrics: Metrics) -> AsyncIterator[
     await engine.dispose()
 
 
-async def test_a_cached_redirect_skips_the_read(
+async def test_a_cached_redirect_does_not_use_the_database(
     observed_engine: AsyncEngine, metrics: Metrics, link_factory: LinkFactory
 ) -> None:
     sessions = create_session_factory(observed_engine)
-    lookup = LinkLookup(lambda: UnitOfWork(sessions, metrics), FakeLinkCache())
+
+    def new_uow() -> UnitOfWork:
+        return UnitOfWork(sessions, metrics)
+
+    recorder = ClickRecorder(FakeClickQueue(), new_uow, ip_hash_key=None)
+    resolve = ResolveShortLink(LinkLookup(new_uow, FakeLinkCache()), recorder)
     code = (await link_factory()).short_code
 
     async def operations_of_one_redirect() -> dict[str, float]:
@@ -44,18 +50,14 @@ async def test_a_cached_redirect_skips_the_read(
             name, labels = "db_operation_duration_seconds_count", {"operation": operation}
             return metrics.registry.get_sample_value(name, labels) or 0
 
-        names = ("acquire", "select", "update", "commit")
+        names = ("acquire", "select", "insert", "update", "commit")
         before = {name: count(name) for name in names}
-        await ResolveShortLink(UnitOfWork(sessions, metrics), lookup).execute(code)
-        return {name: count(name) - before[name] for name in names}
+        await resolve.execute(code, Visitor())
+        used = {name: count(name) - before[name] for name in names}
+        return {name: times for name, times in used.items() if times}
 
-    # Not cached yet: one transaction to read the link and one to count the click.
-    assert await operations_of_one_redirect() == {
-        "acquire": 2, "select": 1, "update": 1, "commit": 2,
-    }  # fmt: skip
-    assert await operations_of_one_redirect() == {
-        "acquire": 1, "select": 0, "update": 1, "commit": 1,
-    }  # fmt: skip
+    assert await operations_of_one_redirect() == {"acquire": 1, "select": 1, "commit": 1}
+    assert await operations_of_one_redirect() == {}
 
 
 async def test_pool_reports_connections_in_use(
