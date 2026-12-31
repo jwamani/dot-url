@@ -7,8 +7,10 @@ from fastapi import FastAPI
 
 from src.config.logging_conf import setup_logging
 from src.container import Container
+from src.infrastructure.observability.server import metrics_server
 from src.presentation.api.v1 import auth, link, users
 from src.presentation.error_handler import register_exception_handlers
+from src.presentation.metrics_middleware import MetricsMiddleware
 
 setup_logging()
 
@@ -18,12 +20,14 @@ logger = logging.getLogger(__name__)
 container = Container()
 container.wire(modules=[auth, link, users])
 engine = container.engine()
+metrics = container.metrics()
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
-    logger.info("Application startup complete.")
-    yield
+    with metrics_server(metrics, container.config().metrics_port):
+        logger.info("Application startup complete.")
+        yield
     logger.info("Shutting down: Closing database connection...")
     await engine.dispose()
 
@@ -31,6 +35,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
 app = FastAPI(lifespan=lifespan)
 
 register_exception_handlers(app)
+app.add_middleware(
+    MetricsMiddleware, duration=metrics.http_duration, in_progress=metrics.http_in_progress
+)
 
 app.include_router(link.router, prefix="/api")
 app.include_router(users.router, prefix="/api")
