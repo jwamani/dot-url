@@ -38,6 +38,7 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --locked
+      - run: make slo-test
       - run: make stack-up
       - run: make stack-test
       - run: make backup backup-test
