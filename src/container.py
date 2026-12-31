@@ -1,11 +1,18 @@
 from dependency_injector import containers, providers
 
-from src.application.use_cases import CreateShortLink, CreateUser, GetLinkStats, ResolveShortLink
+from src.application.use_cases import (
+    AuthenticateUser,
+    CreateShortLink,
+    CreateUser,
+    GetLinkStats,
+    ResolveShortLink,
+)
 from src.infrastructure.config import Settings
 from src.infrastructure.database.connection import create_engine, create_session_factory
 from src.infrastructure.database.unit_of_work import UnitOfWork
 from src.infrastructure.id_generation.nanoid_gen import NanoidIdGenerator
 from src.infrastructure.repositories.api_key_repo_impl import APIKeyGen
+from src.infrastructure.security.argon2_hasher import Argon2PasswordHasher
 
 
 class Container(containers.DeclarativeContainer):
@@ -21,7 +28,8 @@ class Container(containers.DeclarativeContainer):
     )
 
     id_generator = providers.Singleton(NanoidIdGenerator)
-    api_key_generator = providers.Singleton(APIKeyGen)
+    api_key_generator = providers.Singleton(APIKeyGen, environment=config.provided.environment)
+    password_hasher = providers.Singleton(Argon2PasswordHasher)
 
     create_short_link = providers.Factory(
         CreateShortLink,
@@ -39,4 +47,8 @@ class Container(containers.DeclarativeContainer):
         uow=uow,
     )
 
-    create_user = providers.Factory(CreateUser, uow=uow, api_key_generator=api_key_generator)
+    create_user = providers.Factory(
+        CreateUser, uow=uow, api_key_generator=api_key_generator, password_hasher=password_hasher
+    )
+
+    authenticate_user = providers.Factory(AuthenticateUser, uow=uow, api_keys=api_key_generator)
