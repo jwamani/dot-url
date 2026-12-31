@@ -15,7 +15,7 @@ Everything known to limit the service, with evidence, so that we choose work by 
 | 6 | [Nothing limits a flood of requests](#6-nothing-limits-a-flood-of-requests) | 1,000 connections: 2,124 → 1,404 req/s | Medium | **Done** |
 | 7 | [Signups are expensive on purpose](#7-signups-are-expensive-on-purpose) | 31 per second, 177 ms CPU each | Small | **Limited** |
 | 8 | [Every API call looks up its key](#8-every-api-call-looks-up-its-key) | 682 µs per call | Small | Measure again after 1 |
-| 9 | [Redundant indexes](#9-redundant-indexes) | 3 indexes on one column | Small | `link_clicks` done, rest in Phase 4 |
+| 9 | [Redundant indexes](#9-redundant-indexes) | 3 indexes on one column | Small | **Done** |
 | 10 | [The connection check](#10-the-connection-check) | 95 µs per transaction | Tiny | Leave |
 
 Gains do not add up: fixing one changes what the others are worth.
@@ -153,7 +153,7 @@ present, which inflates them.
 - `short_links.short_code` has three indexes where one will do. Each takes 3.8 MB per 100,000 links and
   slows down creating links. Redirects suffer little: 82% of click updates touched no index.
 - `link_clicks` gets a row for each click. Its index on `link_id` was redundant, because the one on
-  `(link_id, clicked_at)` answers the same queries. Phase 3 dropped it.
+  `(link_id, clicked_at)` answers the same queries. Phase 3 dropped it, and Phase 4 the others.
 
 ### 10. The connection check
 
@@ -167,7 +167,7 @@ Postgres causes no errors. Not worth giving up.
 2. **Done: Phase 3**, for items 2, 3 and 5.
 3. **Done: item 4**, as [several API containers](deployment.md).
 4. **Done: Phase 5**, for items 6 and 7.
-5. **Phase 4** for the rest.
+5. **Done: Phase 4**, for item 9 ([lesson](learning/06-postgres.md)).
 
 ## How far to trust these numbers
 

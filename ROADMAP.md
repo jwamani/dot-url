@@ -117,10 +117,13 @@ The hot link now gains from more processes: 2,208, 3,732 and 5,694 requests per 
 
 *Learn: query plans, index cost, pooling, zero-downtime migrations.*
 
-- [ ] Drop redundant indexes: `short_code` has three, at about 3.8 MB each per 100,000 links
-- [ ] Size the connection pool from measurements
-- [ ] Keyset pagination for a user's links
-- [ ] Partition `link_clicks` by time, with a retention policy
+- [x] Drop redundant indexes
+- [x] Size the connection pool from measurements
+- [x] Keyset pagination for a user's links (`GET /api/link`)
+- [x] Partition `link_clicks` by month, and drop months older than a year
+
+**Result** ([lesson](docs/learning/06-postgres.md)): link 45,000 of a user in 0.5 instead of 24.4 ms, a month of clicks
+removed in 3 instead of 440 ms, and 2 million clicks migrated while writes waited at most 18 ms.
 
 ## Phase 5: Survive overload
 
