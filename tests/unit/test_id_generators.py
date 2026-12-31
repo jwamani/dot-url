@@ -5,21 +5,21 @@ from src.infrastructure.id_generation.nanoid_gen import ALPHABET, NanoidIdGenera
 from src.infrastructure.id_generation.secrets_gen import SecretsIdGenerator
 
 
-def test_nanoid_default_length_and_charset():
+def test_nanoid_default_length_and_charset() -> None:
     code = NanoidIdGenerator().generate()
     assert len(code) == 6
     assert set(code) <= set(ALPHABET)
 
 
-def test_nanoid_respects_custom_length():
+def test_nanoid_respects_custom_length() -> None:
     assert len(NanoidIdGenerator().generate(10)) == 10
 
 
-def test_base62_is_alphanumeric():
+def test_base62_is_alphanumeric() -> None:
     code = Base62IdGenerator().generate()
     assert len(code) == 6
     assert code.isalnum()
 
 
-def test_secrets_generator_length():
+def test_secrets_generator_length() -> None:
     assert len(SecretsIdGenerator().generate(12)) == 12
