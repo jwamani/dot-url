@@ -2,7 +2,9 @@ from redis.asyncio import BlockingConnectionPool, Redis
 from redis.asyncio.retry import Retry
 from redis.backoff import NoBackoff
 
-MAX_CONNECTIONS = 50
+# As many as there can be requests in progress. With fewer, requests timed out while waiting for a
+# connection under load, and the circuit breaker took that for Redis being down.
+MAX_CONNECTIONS = 100
 # Far above a normal reply, which takes under 1 ms, but short enough to give up and use Postgres.
 TIMEOUT_SECONDS = 0.25
 
