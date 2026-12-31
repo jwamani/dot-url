@@ -1,10 +1,11 @@
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import literal, select, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.application.interfaces.link_repository import IShortLinkRepository
+from src.application.pagination import LinkCursor
 from src.domain.entities.link_target import LinkTarget
 from src.domain.entities.short_link import ShortLink
 from src.domain.exceptions.link_exceptions import LinkAlreadyExistsError
@@ -66,12 +67,20 @@ class ShortLinkRepository(IShortLinkRepository):
         row = result.one_or_none()
         return None if row is None else LinkTarget(row.id, row.original_url, row.expires_at)
 
-    async def get_by_user(self, user_id: UUID) -> list[ShortLink]:
-        result = await self._session.execute(
-            select(ShortLinkModel).where(ShortLinkModel.user_id == user_id)
-        )
-        models = result.scalars().all()
-        return [_to_entity(m) for m in models]
+    async def list_by_user(
+        self, user_id: UUID, limit: int, after: LinkCursor | None = None
+    ) -> list[ShortLink]:
+        position = tuple_(ShortLinkModel.created_at, ShortLinkModel.id)
+        query = select(ShortLinkModel).where(ShortLinkModel.user_id == user_id)
+        if after is not None:
+            # Goes straight to the place in the index. OFFSET would read and discard every
+            # earlier link, and skip or repeat some when links are added meanwhile.
+            query = query.where(
+                position < tuple_(literal(after.created_at), literal(after.link_id))
+            )
+        newest_first = (ShortLinkModel.created_at.desc(), ShortLinkModel.id.desc())
+        models = await self._session.scalars(query.order_by(*newest_first).limit(limit))
+        return [_to_entity(model) for model in models]
 
     async def delete_link(self, code: str) -> None:
         result = await self._session.execute(

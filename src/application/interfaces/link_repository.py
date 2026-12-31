@@ -3,6 +3,7 @@
 from abc import ABC, abstractmethod
 from uuid import UUID
 
+from src.application.pagination import LinkCursor
 from src.domain.entities.link_target import LinkTarget
 from src.domain.entities.short_link import ShortLink
 
@@ -24,8 +25,10 @@ class IShortLinkRepository(ABC):
         pass
 
     @abstractmethod
-    async def get_by_user(self, user_id: UUID) -> list[ShortLink]:
-        """Get all short links for a user"""
+    async def list_by_user(
+        self, user_id: UUID, limit: int, after: LinkCursor | None = None
+    ) -> list[ShortLink]:
+        """Get some links of a user, newest first, starting after the given one"""
         pass
 
     @abstractmethod
