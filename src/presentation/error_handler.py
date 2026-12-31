@@ -1,45 +1,53 @@
 from fastapi import FastAPI, Request, status
-from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from typing import Any
 
+from src.domain.exceptions.link_exceptions import LinkExpiredError, LinkNotFoundError
 from src.domain.exceptions.user_exceptions import EmailAlreadyExistsError
 
-def _error_envelop(*, code: str, message: str, details: Any|None = None) -> dict[str, Any]:
-    """Wraps the error response in a consistent format."""
-    payload = {
-        "error": {
-            "code": code,
-            "message": message,
-        }
-    }
-    if details is not None:
-        payload["error"]["details"] = details
-    return payload
 
-def register_exception_handlers(app: FastAPI):
-    
+def _error_response(
+    *, status_code: int, code: str, message: str, details: str | None = None
+) -> JSONResponse:
+    """Build an error response in the API's standard envelope."""
+    error = {"code": code, "message": message}
+    if details is not None:
+        error["details"] = details
+    return JSONResponse(status_code=status_code, content={"error": error})
+
+
+def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(EmailAlreadyExistsError)
-    async def app_conflict_exception_handler(request: Request, exc: Exception):
-        return JSONResponse(
+    async def email_conflict_handler(
+        _request: Request, exc: EmailAlreadyExistsError
+    ) -> JSONResponse:
+        return _error_response(
             status_code=status.HTTP_409_CONFLICT,
-            content=_error_envelop(code="email_already_exists", message=str(exc))
+            code="email_already_exists",
+            message=str(exc),
         )
-    
-    
-    
-    
-    
+
+    @app.exception_handler(LinkNotFoundError)
+    async def link_not_found_handler(_request: Request, _exc: LinkNotFoundError) -> JSONResponse:
+        return _error_response(
+            status_code=status.HTTP_404_NOT_FOUND,
+            code="link_not_found",
+            message="Link not found.",
+        )
+
+    @app.exception_handler(LinkExpiredError)
+    async def link_expired_handler(_request: Request, _exc: LinkExpiredError) -> JSONResponse:
+        return _error_response(
+            status_code=status.HTTP_410_GONE,
+            code="link_expired",
+            message="This link has expired.",
+        )
+
     @app.exception_handler(Exception)
-    async def generic_exception_handler(request: Request, exc: Exception) -> JSONResponse:
-        """Handles all uncaught exceptions"""
-        details = str(exc)
-        return JSONResponse(
-            status_code=500,
-            content=_error_envelop(
-                code="internal_server_error",
-                message="An unexpected error occurred.",
-                details=details
-            )
+    async def generic_exception_handler(_request: Request, exc: Exception) -> JSONResponse:
+        """Handle all uncaught exceptions."""
+        return _error_response(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            code="internal_server_error",
+            message="An unexpected error occurred.",
+            details=str(exc),
         )
-        
