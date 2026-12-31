@@ -1,0 +1,65 @@
+# Run with: make slo-test
+rule_files: [rules.yaml]
+evaluation_interval: 1m
+
+tests:
+  # 100 requests per minute, of which 5 fail: 50 times the 0.1% that we allow.
+  - interval: 1m
+    input_series:
+      - series: http_request_duration_seconds_count{app="stack", endpoint="redirect", status="302"}
+        values: 0+95x90
+      - series: http_request_duration_seconds_count{app="stack", endpoint="redirect", status="500"}
+        values: 0+5x90
+      - series: http_request_duration_seconds_bucket{app="stack", endpoint="redirect", status="302", le="0.1"}
+        values: 0+95x90
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: AvailabilityBudgetBurnsFast
+        exp_alerts:
+          - exp_labels: {app: stack, severity: now}
+            exp_annotations:
+              summary: "stack: too many requests fail (5% in the last hour)"
+      - {eval_time: 80m, alertname: LatencyBudgetBurnsFast, exp_alerts: []}
+
+  # The same failures, but they stopped 20 minutes ago: nobody has to get up any more.
+  - interval: 1m
+    input_series:
+      - series: http_request_duration_seconds_count{app="stack", endpoint="redirect", status="302"}
+        values: 0+95x90
+      - series: http_request_duration_seconds_count{app="stack", endpoint="redirect", status="500"}
+        values: 0+5x60 300x30
+    alert_rule_test:
+      - {eval_time: 80m, alertname: AvailabilityBudgetBurnsFast, exp_alerts: []}
+
+  # One redirect in four is slow, and there were no failures at all, not even one long ago.
+  - interval: 1m
+    input_series:
+      - series: http_request_duration_seconds_count{app="stack", endpoint="redirect", status="302"}
+        values: 0+100x90
+      - series: http_request_duration_seconds_bucket{app="stack", endpoint="redirect", status="302", le="0.1"}
+        values: 0+75x90
+    promql_expr_test:
+      - expr: miss:availability:1h
+        eval_time: 80m
+        exp_samples: [{labels: 'miss:availability:1h{app="stack"}', value: 0}]
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: LatencyBudgetBurnsFast
+        exp_alerts:
+          - exp_labels: {app: stack, severity: now}
+            exp_annotations:
+              summary: "stack: too many redirects take over 100 ms (25% in the last hour)"
+
+  - interval: 1m
+    input_series:
+      - {series: 'up{app="stack", instance="a"}', values: "1x20"}
+      - {series: 'up{app="stack", instance="b"}', values: "0x20"}
+      - {series: 'up{app="stack worker", instance="c"}', values: "1x5 0x15"}
+    alert_rule_test:
+      - {eval_time: 8m, alertname: ClicksAreNotStored, exp_alerts: []}
+      - eval_time: 15m
+        alertname: ClicksAreNotStored
+        exp_alerts:
+          - exp_labels: {app: stack worker, instance: c, severity: today}
+            exp_annotations:
+              summary: "The worker is down. Clicks wait in the queue, up to 100,000 of them."

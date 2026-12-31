@@ -1,0 +1,78 @@
+# Objectives over 30 days, and alerts on how fast they are being missed. See docs/objectives.md.
+groups:
+  # The share of requests that missed the objective, for each length of time that we look back.
+  - name: misses
+    interval: 30s
+    rules:
+      - record: miss:availability:5m
+        expr: |
+          (sum by (app) (rate(http_request_duration_seconds_count{status=~"5.."}[5m])) or 0 * sum by (app) (rate(http_request_duration_seconds_count[5m]))) / sum by (app) (rate(http_request_duration_seconds_count[5m]))
+      - record: miss:availability:30m
+        expr: |
+          (sum by (app) (rate(http_request_duration_seconds_count{status=~"5.."}[30m])) or 0 * sum by (app) (rate(http_request_duration_seconds_count[30m]))) / sum by (app) (rate(http_request_duration_seconds_count[30m]))
+      - record: miss:availability:1h
+        expr: |
+          (sum by (app) (rate(http_request_duration_seconds_count{status=~"5.."}[1h])) or 0 * sum by (app) (rate(http_request_duration_seconds_count[1h]))) / sum by (app) (rate(http_request_duration_seconds_count[1h]))
+      - record: miss:availability:6h
+        expr: |
+          (sum by (app) (rate(http_request_duration_seconds_count{status=~"5.."}[6h])) or 0 * sum by (app) (rate(http_request_duration_seconds_count[6h]))) / sum by (app) (rate(http_request_duration_seconds_count[6h]))
+      - record: miss:availability:30d
+        expr: |
+          (sum by (app) (rate(http_request_duration_seconds_count{status=~"5.."}[30d])) or 0 * sum by (app) (rate(http_request_duration_seconds_count[30d]))) / sum by (app) (rate(http_request_duration_seconds_count[30d]))
+      - record: miss:latency:5m
+        expr: |
+          1 - sum by (app) (rate(http_request_duration_seconds_bucket{endpoint="redirect", status="302", le="0.1"}[5m])) / sum by (app) (rate(http_request_duration_seconds_count{endpoint="redirect", status="302"}[5m]))
+      - record: miss:latency:30m
+        expr: |
+          1 - sum by (app) (rate(http_request_duration_seconds_bucket{endpoint="redirect", status="302", le="0.1"}[30m])) / sum by (app) (rate(http_request_duration_seconds_count{endpoint="redirect", status="302"}[30m]))
+      - record: miss:latency:1h
+        expr: |
+          1 - sum by (app) (rate(http_request_duration_seconds_bucket{endpoint="redirect", status="302", le="0.1"}[1h])) / sum by (app) (rate(http_request_duration_seconds_count{endpoint="redirect", status="302"}[1h]))
+      - record: miss:latency:6h
+        expr: |
+          1 - sum by (app) (rate(http_request_duration_seconds_bucket{endpoint="redirect", status="302", le="0.1"}[6h])) / sum by (app) (rate(http_request_duration_seconds_count{endpoint="redirect", status="302"}[6h]))
+      - record: miss:latency:30d
+        expr: |
+          1 - sum by (app) (rate(http_request_duration_seconds_bucket{endpoint="redirect", status="302", le="0.1"}[30d])) / sum by (app) (rate(http_request_duration_seconds_count{endpoint="redirect", status="302"}[30d]))
+
+  - name: objectives
+    rules:
+      # At this speed, two days use up the whole month's budget.
+      - alert: AvailabilityBudgetBurnsFast
+        expr: miss:availability:1h > 14.4 * 0.001 and miss:availability:5m > 14.4 * 0.001
+        labels: {severity: now}
+        annotations:
+          summary: "{{ $labels.app }}: too many requests fail ({{ $value | humanizePercentage }} in the last hour)"
+      # At this speed, five days do.
+      - alert: AvailabilityBudgetBurnsSlowly
+        expr: miss:availability:6h > 6 * 0.001 and miss:availability:30m > 6 * 0.001
+        labels: {severity: today}
+        annotations:
+          summary: "{{ $labels.app }}: too many requests fail ({{ $value | humanizePercentage }} in the last 6 hours)"
+      # At this speed, two days use up the whole month's budget.
+      - alert: LatencyBudgetBurnsFast
+        expr: miss:latency:1h > 14.4 * 0.01 and miss:latency:5m > 14.4 * 0.01
+        labels: {severity: now}
+        annotations:
+          summary: "{{ $labels.app }}: too many redirects take over 100 ms ({{ $value | humanizePercentage }} in the last hour)"
+      # At this speed, five days do.
+      - alert: LatencyBudgetBurnsSlowly
+        expr: miss:latency:6h > 6 * 0.01 and miss:latency:30m > 6 * 0.01
+        labels: {severity: today}
+        annotations:
+          summary: "{{ $labels.app }}: too many redirects take over 100 ms ({{ $value | humanizePercentage }} in the last 6 hours)"
+
+  - name: clicks
+    rules:
+      # Redirects still work, so the objectives above do not notice.
+      - alert: ClicksAreNotStored
+        expr: up{app="stack worker"} == 0 and on () up{app="stack"} == 1
+        for: 5m
+        labels: {severity: today}
+        annotations:
+          summary: "The worker is down. Clicks wait in the queue, up to 100,000 of them."
+      - alert: ClickQueueGrows
+        expr: min_over_time(click_queue_length[10m]) > 10000
+        labels: {severity: today}
+        annotations:
+          summary: "{{ $labels.app }}: {{ $value }} clicks or more have been waiting for 10 minutes."
