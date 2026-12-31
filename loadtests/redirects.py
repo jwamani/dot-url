@@ -9,11 +9,13 @@ import os
 import subprocess
 import sys
 import time
+from collections import defaultdict
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
 import httpx
+from prometheus_client.parser import text_string_to_metric_families
 from pydantic import BaseModel
 from sqlalchemy import Engine, create_engine, text
 from testcontainers.community.postgres import PostgresContainer
@@ -22,6 +24,7 @@ LINKS = 100_000
 CONNECTIONS = 50
 SECONDS = 10
 PORT = 8765
+METRICS_PORT = 9465  # Not the default, so that a development server can keep running.
 BASE_URL = f"http://127.0.0.1:{PORT}"
 SCRIPT = Path(__file__).with_suffix(".lua")
 # (name, first link, last link); the ranges are disjoint so each starts with no clicks.
@@ -94,21 +97,55 @@ def run_wrk(first: int, last: int) -> Result:
     return Result.model_validate(json.loads(line.removeprefix("RESULT ")))
 
 
+def read_metrics() -> dict[str, float]:
+    """Read the running totals, keyed by sample name and the label that matters here."""
+    totals: dict[str, float] = defaultdict(float)
+    page = httpx.get(f"http://127.0.0.1:{METRICS_PORT}/metrics", timeout=5).text
+    for family in text_string_to_metric_families(page):
+        for sample in family.samples:
+            label = sample.labels.get("operation") or sample.labels.get("endpoint") or ""
+            if sample.name.endswith(("_sum", "_count", "cpu_seconds_total")):
+                totals[f"{sample.name}:{label}"] += sample.value
+    return totals
+
+
+def describe(name: str, spent: dict[str, float], seconds: float) -> str:
+    """Show where the average redirect spent its time."""
+    requests = spent["http_request_duration_seconds_count:redirect"]
+    total = spent["http_request_duration_seconds_sum:redirect"] / requests * 1000
+    cpu = spent["process_cpu_seconds_total:"] / seconds
+    rows = [f"\n{name}: {total:.1f} ms in the application, using {cpu:.0%} of one CPU core\n"]
+    rows += ["| Step | Average | Share |", "| --- | --- | --- |"]
+    rest = total
+    for operation in ("acquire", "select", "update", "commit"):
+        average = spent[f"db_operation_duration_seconds_sum:{operation}"] / requests * 1000
+        rest -= average
+        rows.append(f"| {operation} | {average:.1f} ms | {average / total:.0%} |")
+    rows.append(f"| everything else | {rest:.1f} ms | {rest / total:.0%} |")
+    return "\n".join(rows)
+
+
 def main() -> int:
     failures = 0
     with PostgresContainer("postgres:18-alpine", driver="asyncpg") as postgres:
         env = {name: value for name, value in os.environ.items() if name.lower() != "db_url"}
         env["DB_URL"] = postgres.get_connection_url()
+        env["METRICS_PORT"] = str(METRICS_PORT)
         subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], env=env, check=True)
         engine = create_engine(postgres.get_connection_url(driver="psycopg2"))
         seed(engine)
 
+        breakdowns: list[str] = []
         print("| Workload | Requests/s | p50 | p99 | Failures | Clicks recorded |")
         print("| --- | --- | --- | --- | --- | --- |")
         with running_app(env):
             for name, first, last in WORKLOADS:
                 before = count_clicks(engine)
+                metrics_before = read_metrics()
                 result = run_wrk(first, last)
+                metrics_after = read_metrics()
+                spent = {key: metrics_after[key] - metrics_before[key] for key in metrics_after}
+                breakdowns.append(describe(name, spent, result.seconds))
                 time.sleep(1)  # Let requests that were in flight when wrk stopped finish.
                 clicks = count_clicks(engine) - before
                 failures += result.failures
@@ -119,6 +156,7 @@ def main() -> int:
                     flush=True,
                 )
         engine.dispose()
+    print(*breakdowns, sep="\n")
     return 1 if failures else 0
 
 
