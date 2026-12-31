@@ -78,10 +78,18 @@ smaller change than that proves nothing without more runs. Compare Phase 2 with 
 The click write outweighs everything the cache saves ([lesson](docs/learning/03-caching.md)). **Release this
 together with Phase 3**, whose target is the last column.
 
+## Before Phase 3
+
+[Bottlenecks](docs/bottlenecks.md) lists what limits the service, with evidence and priorities.
+
+- [ ] Keep a steady connection pool, and count opened connections in a metric
+- [ ] Measure a new baseline
+
 ## Phase 3: Click pipeline
 
 *Learn: queues, batching, backpressure, at-least-once delivery, idempotency.*
 
+- [ ] Drop the redundant `link_id` index on `link_clicks` before filling the table
 - [ ] Move click writes out of the request through a Redis Stream
 - [ ] Worker that writes batches to `link_clicks` and updates the totals
 - [ ] Safe reprocessing after a crash, without counting twice
