@@ -7,6 +7,7 @@ from src.application.use_cases.create_short_link import CreateShortLink
 from src.application.use_cases.get_link_stats import GetLinkStats
 from src.application.use_cases.resolve_short_link import ResolveShortLink
 from src.container import Container
+from src.presentation.api.v1.auth import CurrentUserId
 
 router = APIRouter(tags=["Shorten"])
 
@@ -15,9 +16,10 @@ router = APIRouter(tags=["Shorten"])
 @inject
 async def create_link(
     link_request: CreateShortLinkRequest,
+    user_id: CurrentUserId,
     usecase: CreateShortLink = Depends(Provide[Container.create_short_link]),
 ) -> ShortLinkResponse:
-    return await usecase.execute(link_request)
+    return await usecase.execute(link_request, user_id)
 
 
 @router.get("/{code}", response_class=RedirectResponse, status_code=status.HTTP_302_FOUND)
@@ -34,6 +36,7 @@ async def redirect(
 @inject
 async def get_stats(
     code: str,
+    user_id: CurrentUserId,
     usecase: GetLinkStats = Depends(Provide[Container.get_link_stats]),
 ) -> ShortLinkResponse:
-    return await usecase.execute(code)
+    return await usecase.execute(code, user_id)
