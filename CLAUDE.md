@@ -20,6 +20,8 @@ A URL shortener built to learn FastAPI and backend engineering, including behavi
 
 ## Architecture
 
+`docs/architecture.md` has the drawings; update it when a part, flow, table or endpoint changes.
+
 Dependencies point inwards: `presentation -> application -> domain`. `infrastructure` implements the
 interfaces in `application/interfaces`, and `container.py` wires them together.
 
