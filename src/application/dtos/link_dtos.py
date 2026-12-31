@@ -1,12 +1,10 @@
 from datetime import datetime
-from uuid import UUID
 
-from pydantic import BaseModel, Field, HttpUrl
+from pydantic import BaseModel, HttpUrl
 
 
 class CreateShortLinkRequest(BaseModel):
     original_url: HttpUrl
-    user_id: UUID = Field(..., description="Owner of the shortlink")
 
 
 class ShortLinkResponse(BaseModel):
