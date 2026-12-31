@@ -3,32 +3,72 @@
 from datetime import UTC, datetime, timedelta
 
 import httpx
+import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from tests.integration.conftest import LinkFactory, UserFactory
+from tests.integration.conftest import LinkFactory
 
-
-async def test_create_link(api_client: httpx.AsyncClient, user_factory: UserFactory) -> None:
-    user = await user_factory()
-    resp = await api_client.post(
-        "/api/link",
-        json={"original_url": "https://example.com/landing", "user_id": str(user.id)},
-    )
-
-    assert resp.status_code == 201
-    body = resp.json()
-    assert body["id"]
-    assert body["short_code"]
-    assert body["original_url"] == "https://example.com/landing"
-    assert body["click_count"] == 0
-    assert body["user_id"] == str(user.id)
+LANDING = {"original_url": "https://example.com/landing"}
 
 
-async def test_redirect(api_client: httpx.AsyncClient, link_factory: LinkFactory) -> None:
-    link = await link_factory()
-    resp = await api_client.get(f"/api/{link.short_code}")
+async def _sign_up(client: httpx.AsyncClient, email: str) -> dict[str, str]:
+    """Register a user and return the headers that authenticate them."""
+    resp = await client.post("/api/users", json={"email": email, "password": "password123"})
+    assert resp.status_code == 200
+    return {"Authorization": f"Bearer {resp.json()['api_key']}"}
 
-    assert resp.status_code == 302
-    assert resp.headers["location"] == "https://example.com"
+
+async def test_created_link_belongs_to_the_key_owner(api_client: httpx.AsyncClient) -> None:
+    owner = await _sign_up(api_client, "owner@example.com")
+
+    created = await api_client.post("/api/link", json=LANDING, headers=owner)
+    assert created.status_code == 201
+    assert created.json()["original_url"] == LANDING["original_url"]
+    assert created.json()["user_id"]
+    code = created.json()["short_code"]
+
+    redirect = await api_client.get(f"/api/{code}")
+    assert redirect.status_code == 302
+    assert redirect.headers["location"] == LANDING["original_url"]
+
+    stats = await api_client.get(f"/api/{code}/stats", headers=owner)
+    assert stats.status_code == 200
+    assert stats.json()["short_code"] == code
+    assert stats.json()["click_count"] == 1
+
+
+async def test_stats_are_hidden_from_other_users(api_client: httpx.AsyncClient) -> None:
+    owner = await _sign_up(api_client, "owner@example.com")
+    other = await _sign_up(api_client, "other@example.com")
+    created = await api_client.post("/api/link", json=LANDING, headers=owner)
+
+    resp = await api_client.get(f"/api/{created.json()['short_code']}/stats", headers=other)
+
+    assert resp.status_code == 404
+    assert resp.json()["error"]["code"] == "link_not_found"
+
+
+@pytest.mark.parametrize("headers", [{}, {"Authorization": "Bearer sk_test_wrong"}])
+@pytest.mark.parametrize(("method", "path"), [("POST", "/api/link"), ("GET", "/api/abc123/stats")])
+async def test_private_routes_need_a_valid_key(
+    api_client: httpx.AsyncClient, method: str, path: str, headers: dict[str, str]
+) -> None:
+    resp = await api_client.request(method, path, json=LANDING, headers=headers)
+
+    assert resp.status_code == 401
+    assert resp.headers["www-authenticate"] == "Bearer"
+    assert resp.json()["error"]["code"] == "invalid_api_key"
+
+
+async def test_deactivated_user_is_rejected(
+    api_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    owner = await _sign_up(api_client, "owner@example.com")
+    await db_session.execute(text("UPDATE users SET is_active = FALSE"))
+    await db_session.commit()
+
+    assert (await api_client.post("/api/link", json=LANDING, headers=owner)).status_code == 401
 
 
 async def test_redirect_missing_returns_404(api_client: httpx.AsyncClient) -> None:
@@ -36,6 +76,16 @@ async def test_redirect_missing_returns_404(api_client: httpx.AsyncClient) -> No
 
     assert resp.status_code == 404
     assert resp.json()["error"]["code"] == "link_not_found"
+
+
+async def test_redirect_deactivated_returns_404(
+    api_client: httpx.AsyncClient, link_factory: LinkFactory, db_session: AsyncSession
+) -> None:
+    link = await link_factory()
+    await db_session.execute(text("UPDATE short_links SET is_active = FALSE"))
+    await db_session.commit()
+
+    assert (await api_client.get(f"/api/{link.short_code}")).status_code == 404
 
 
 async def test_redirect_expired_returns_410(
@@ -46,30 +96,3 @@ async def test_redirect_expired_returns_410(
 
     assert resp.status_code == 410
     assert resp.json()["error"]["code"] == "link_expired"
-
-
-async def test_redirect_increments_clicks(
-    api_client: httpx.AsyncClient, link_factory: LinkFactory
-) -> None:
-    link = await link_factory()
-    assert (await api_client.get(f"/api/{link.short_code}")).status_code == 302
-
-    stats = await api_client.get(f"/api/{link.short_code}/stats")
-    assert stats.status_code == 200
-    assert stats.json()["click_count"] == 1
-
-
-async def test_stats(api_client: httpx.AsyncClient, link_factory: LinkFactory) -> None:
-    link = await link_factory()
-    resp = await api_client.get(f"/api/{link.short_code}/stats")
-
-    assert resp.status_code == 200
-    body = resp.json()
-    assert body["original_url"] == "https://example.com"
-    assert body["short_code"] == link.short_code
-    assert body["click_count"] == 0
-
-
-async def test_stats_missing_returns_404(api_client: httpx.AsyncClient) -> None:
-    resp = await api_client.get("/api/nonexistent-code/stats")
-    assert resp.status_code == 404
