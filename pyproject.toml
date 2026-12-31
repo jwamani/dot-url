@@ -12,6 +12,7 @@ dependencies = [
     "dependency-injector>=4.40.0",
     "alembic>=1.18.5",
     "psycopg2-binary>=2.9.12",
+    "argon2-cffi>=25.1.0",
 ]
 
 [tool.pytest.ini_options]
