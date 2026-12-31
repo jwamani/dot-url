@@ -86,4 +86,5 @@ its unfinished requests to another one, so a few visits may be counted twice.
 - **Updates without a pause.** Compose replaces all API containers at about the same time, which failed 40 of
   about 9,200 requests in the test above. Replacing them one by one would avoid it.
 - **One machine.** If it stops, everything stops.
-- **No rate limits** until Phase 5, so do not advertise a public instance yet.
+- **Attacks.** Rate limits and early refusal handle crowds and greedy users, but not a flood from many machines
+  ([why](learning/05-overload.md#what-this-does-not-solve)). Put a firewall or a CDN in front for that.

@@ -12,8 +12,8 @@ Everything known to limit the service, with evidence, so that we choose work by 
 | 3 | [One row per link takes every click](#3-one-row-per-link-takes-every-click) | About 300 req/s with 1, 2 or 4 processes | Solved by 2 | **Done** |
 | 4 | [Only one CPU core is used](#4-only-one-cpu-core-is-used) | 4 processes: 666 → 1,802 req/s | Medium | **Done** in containers |
 | 5 | [SQLAlchemy's share of the CPU](#5-sqlalchemys-share-of-the-cpu) | 45% of CPU once 1 is fixed | Medium | Solved for cached redirects |
-| 6 | [Nothing limits a flood of requests](#6-nothing-limits-a-flood-of-requests) | From the code, not measured | Medium | Phase 5 |
-| 7 | [Signups are expensive on purpose](#7-signups-are-expensive-on-purpose) | 31 per second, 177 ms CPU each | Small | Limit in Phase 5 |
+| 6 | [Nothing limits a flood of requests](#6-nothing-limits-a-flood-of-requests) | 1,000 connections: 2,124 → 1,404 req/s | Medium | **Done** |
+| 7 | [Signups are expensive on purpose](#7-signups-are-expensive-on-purpose) | 31 per second, 177 ms CPU each | Small | **Limited** |
 | 8 | [Every API call looks up its key](#8-every-api-call-looks-up-its-key) | 682 µs per call | Small | Measure again after 1 |
 | 9 | [Redundant indexes](#9-redundant-indexes) | 3 indexes on one column | Small | `link_clicks` done, rest in Phase 4 |
 | 10 | [The connection check](#10-the-connection-check) | 95 µs per transaction | Tiny | Leave |
@@ -129,14 +129,16 @@ There is no rate limit and no limit on waiting requests. A request may wait 30 s
 SQLAlchemy's default, and queries have no time limit. Under overload everyone waits instead of a few being
 refused.
 
-- **Fix:** Phase 5: short waits, query timeouts, rate limits and early refusal.
+- **Fixed in Phase 5** with short waits, query timeouts, rate limits and early refusal
+  ([lesson](learning/05-overload.md)).
 
 ### 7. Signups are expensive on purpose
 
 Argon2 takes 55 ms and 177 ms of CPU across several cores per password, which is what protects a stolen
 database. At most 4 run at once, so signups cannot use up the memory, but they do compete for CPU.
 
-- **Fix:** do not weaken the hash. Rate limit signups in Phase 5.
+- **Limited in Phase 5,** without weakening the hash: one at a time per process, a short line, and 10 signups per
+  hour for each address.
 
 ### 8. Every API call looks up its key
 
@@ -164,7 +166,8 @@ Postgres causes no errors. Not worth giving up.
    is measured against this healthier baseline.
 2. **Done: Phase 3**, for items 2, 3 and 5.
 3. **Done: item 4**, as [several API containers](deployment.md).
-4. **Phases 4 and 5** for the rest.
+4. **Done: Phase 5**, for items 6 and 7.
+5. **Phase 4** for the rest.
 
 ## How far to trust these numbers
 
