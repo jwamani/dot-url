@@ -12,6 +12,7 @@ import time
 from collections import defaultdict
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
@@ -39,6 +40,14 @@ WORKLOADS = (
     ("1,000 popular links", 2, 1001),
     ("one hot link", 1, 1),
 )
+
+
+@dataclass(frozen=True)
+class Services:
+    env: dict[str, str]
+    engine: Engine
+    postgres: PostgresContainer
+    redis: RedisContainer
 
 
 class Result(BaseModel):
@@ -161,8 +170,9 @@ def describe(name: str, spent: dict[str, float], seconds: float) -> str:
     return "\n".join(rows)
 
 
-def main() -> int:
-    failures = 0
+@contextmanager
+def disposable_services() -> Iterator[Services]:
+    """Start and fill a Postgres and a Redis, and give the settings that point at them."""
     # Bounded like in production. When full it drops cached links, which expire, but never the
     # click queue, which does not.
     cache = RedisContainer("redis:8-alpine").with_command(
@@ -179,7 +189,14 @@ def main() -> int:
         subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], env=env, check=True)
         engine = create_engine(postgres.get_connection_url(driver="psycopg2"))
         seed(engine)
+        yield Services(env, engine, postgres, cache)
+        engine.dispose()
 
+
+def main() -> int:
+    failures = 0
+    with disposable_services() as services:
+        env, engine = services.env, services.engine
         breakdowns: list[str] = []
         print("| Workload | Requests/s | p50 | p99 | Failures | Clicks recorded |")
         print("| --- | --- | --- | --- | --- | --- |")
@@ -205,7 +222,6 @@ def main() -> int:
                     f"| {clicks} of {result.requests}, {waited:.1f} s later |",
                     flush=True,
                 )
-        engine.dispose()
     print(*breakdowns, sep="\n")
     return 1 if failures else 0
 
