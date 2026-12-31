@@ -14,6 +14,7 @@ services:
       - --storage.tsdb.retention.size=1GB
     volumes:
       - ./prometheus.yaml:/etc/prometheus/prometheus.yaml:ro
+      - ./rules.yaml:/etc/prometheus/rules.yaml:ro
       - prometheus-data:/prometheus
 
   grafana:
