@@ -7,10 +7,12 @@ sample url format will be; <https://do.t/jykwb>
 
 - user enters a long url like <https://some-very-long-url.com/article/whatever/comes/along>, the service generates a shorter url like <https://do.t/ted8tp>
 
+how it all fits together, with drawings: [architecture](docs/architecture.md).
+
 ## components
 
 1. API
-three endpoints; post /shorten, get /{code}, get /{code}/stats
+sign up with post /api/users, shorten with post /api/link, visit get /api/{code}, count with get /api/{code}/stats
 
 2. Database
 postgres instance stores mapping btn short code and actual url.
