@@ -4,15 +4,22 @@ from time import perf_counter
 
 from prometheus_client import CollectorRegistry, Counter, Gauge, Histogram, ProcessCollector
 
+from src.infrastructure.observability.tracing import is_traced, step
+
 # From 0.5 ms, about one local query, to 10 s, far past any acceptable request.
 BUCKETS = (0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10)
 
 
 @contextmanager
-def _timed(histogram: Histogram, operation: str) -> Iterator[None]:
+def _timed(histogram: Histogram, operation: str, system: str) -> Iterator[None]:
     started = perf_counter()
     try:
-        yield
+        # Most requests are not traced, and should not pay for it.
+        if is_traced():
+            with step(f"{system} {operation}"):
+                yield
+        else:
+            yield
     finally:
         histogram.labels(operation).observe(perf_counter() - started)
 
@@ -101,7 +108,7 @@ class Metrics:
         )
 
     def time_db(self, operation: str) -> AbstractContextManager[None]:
-        return _timed(self.db_duration, operation)
+        return _timed(self.db_duration, operation, "postgres")
 
     def time_cache(self, operation: str) -> AbstractContextManager[None]:
-        return _timed(self.cache_duration, operation)
+        return _timed(self.cache_duration, operation, "redis")

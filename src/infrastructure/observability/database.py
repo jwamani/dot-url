@@ -1,4 +1,4 @@
-from time import perf_counter
+from time import perf_counter, time_ns
 
 from sqlalchemy import Connection, event
 from sqlalchemy.engine.interfaces import DBAPIConnection, DBAPICursor
@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.pool import ConnectionPoolEntry, QueuePool
 
 from src.infrastructure.observability.metrics import Metrics
+from src.infrastructure.observability.tracing import finished_step
 
 _STARTED = "metrics_query_started"
 _OPERATIONS = frozenset({"select", "insert", "update", "delete"})
@@ -40,7 +41,10 @@ def observe_queries(engine: AsyncEngine, metrics: Metrics) -> None:
         _executemany: bool,
     ) -> None:
         elapsed = perf_counter() - conn.info.pop(_STARTED)
-        metrics.db_duration.labels(_operation(statement)).observe(elapsed)
+        operation = _operation(statement)
+        metrics.db_duration.labels(operation).observe(elapsed)
+        now = time_ns()
+        finished_step(f"postgres {operation}", now - int(elapsed * 1e9), now)
 
 
 def observe_pool(engine: AsyncEngine, metrics: Metrics, limit: int) -> None:
