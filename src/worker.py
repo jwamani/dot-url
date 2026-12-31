@@ -1,0 +1,79 @@
+"""Writes queued clicks to the database. Run with: python -m src.worker"""
+
+import asyncio
+import logging
+import os
+import signal
+import socket
+from contextlib import suppress
+
+from redis.exceptions import RedisError
+from sqlalchemy.exc import SQLAlchemyError
+
+from src.application.click_writer import ClickWriter
+from src.config.logging_conf import setup_logging
+from src.container import Container
+from src.infrastructure.cache.connection import create_redis
+from src.infrastructure.clicks.redis_click_consumer import BATCH_SIZE, RedisClickConsumer
+from src.infrastructure.observability.metrics import Metrics
+from src.infrastructure.observability.server import metrics_server
+
+logger = logging.getLogger(__name__)
+
+# Longer than the time that a read waits for new clicks.
+REDIS_TIMEOUT_SECONDS = 5.0
+# A pause after a small batch lets clicks collect, for a few larger writes instead of many
+# small ones. It is also about how far the totals lag behind.
+COLLECT_SECONDS = 0.2
+RETRY_SECONDS = 1.0
+
+
+async def write_until_stopped(
+    writer: ClickWriter, consumer: RedisClickConsumer, metrics: Metrics, stop: asyncio.Event
+) -> None:
+    async def pause(seconds: float) -> None:
+        with suppress(TimeoutError):
+            await asyncio.wait_for(stop.wait(), seconds)
+
+    ready = False
+    while not stop.is_set():
+        try:
+            if not ready:
+                await consumer.prepare()
+                ready = True
+            written = await writer.write_batch()
+            metrics.clicks_written.inc(written)
+            metrics.click_queue_length.set(await consumer.queue_length())
+        except (RedisError, SQLAlchemyError, OSError):
+            # Nothing is lost: unacknowledged clicks are read again. Preparing again matters
+            # when Redis restarted empty, because the consumer group is gone too.
+            logger.exception("Could not write clicks, trying again in %s s", RETRY_SECONDS)
+            ready = False
+            await pause(RETRY_SECONDS)
+            continue
+        if 0 < written < BATCH_SIZE:
+            await pause(COLLECT_SECONDS)
+
+
+async def main() -> None:
+    setup_logging()
+    container = Container()
+    settings, metrics = container.config(), container.metrics()
+    redis = create_redis(settings.redis_url, timeout=REDIS_TIMEOUT_SECONDS)
+    consumer = RedisClickConsumer(redis, name=f"{socket.gethostname()}-{os.getpid()}")
+    writer = ClickWriter(consumer, container.uow)
+
+    stop = asyncio.Event()
+    for signal_number in (signal.SIGTERM, signal.SIGINT):
+        asyncio.get_running_loop().add_signal_handler(signal_number, stop.set)
+
+    with metrics_server(metrics, settings.worker_metrics_port):
+        logger.info("Click worker started.")
+        await write_until_stopped(writer, consumer, metrics, stop)
+    await redis.aclose()
+    await container.engine().dispose()
+    logger.info("Click worker stopped.")
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
