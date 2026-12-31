@@ -4,6 +4,7 @@ from datetime import datetime
 from sqlalchemy import UUID, Boolean, DateTime, ForeignKey, Index, Integer, String, Text, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
+from src.domain.short_code import MAX_CODE_LENGTH
 from src.infrastructure.database.base import Base
 
 
@@ -16,7 +17,7 @@ class ShortLink(Base):
         ForeignKey("users.id", ondelete="SET NULL"),
         nullable=True,
     )
-    short_code: Mapped[str] = mapped_column(String(10), unique=True, nullable=False)
+    short_code: Mapped[str] = mapped_column(String(MAX_CODE_LENGTH), unique=True, nullable=False)
     original_url: Mapped[str] = mapped_column(Text, nullable=False)
     is_active: Mapped[bool] = mapped_column(
         Boolean, default=True, nullable=False, server_default="TRUE"
