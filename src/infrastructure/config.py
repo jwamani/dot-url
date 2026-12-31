@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     # Without it, clicks are stored without any trace of the visitor's address.
     ip_hash_key: SecretStr | None = None
 
+    # The worker deletes clicks older than this. The totals of the links keep them.
+    click_retention_months: PositiveInt = 12
     # For each address (signups) and each user (everything that needs a key).
     signups_per_hour: PositiveInt = 10
     api_calls_per_minute: PositiveInt = 120
