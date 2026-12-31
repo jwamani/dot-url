@@ -5,26 +5,28 @@ table below. Order matters: correct first, then measured, then fast.
 
 ## Baseline (2026-12-31)
 
-One uvicorn worker, local Postgres 18, 100,000 links, `wrk -t4 -c50 -d10s`, everything on one
-12-core laptop that was also running other work. Compare trends, not absolute values.
+From `make loadtest`: one uvicorn worker, Postgres 18 in Docker, 100,000 links, 50 connections for
+10 seconds, everything on one 12-core laptop that was also running other work. Compare trends, not
+absolute values.
 
-| Workload | Requests/s | p50 | p99 |
-| --- | --- | --- | --- |
-| Redirects spread over all links | 586 | 79 ms | 221 ms |
-| Redirects to one hot link | 521 | 87 ms | 215 ms |
+| Workload | Requests/s | p50 | p99 | Failures | Clicks recorded |
+| --- | --- | --- | --- | --- | --- |
+| Spread over all links | 481 | 94 ms | 317 ms | 0 | 4866 of 4818 |
+| One hot link | 288 | 149 ms | 364 ms | 0 | 201 of 2884 |
 
-The hot link served 5,215 redirects but recorded 564 clicks: **89% were lost**. `increment_clicks`
-reads the count and writes it back, so concurrent requests overwrite each other.
+The hot link **lost 93% of its clicks**. `increment_clicks` reads the count and writes it back, so
+concurrent requests overwrite each other. A small excess, as in the first row, is normal: those
+requests were still in flight when the timer stopped.
 
 ## Phase 0: Green baseline
 
 *Learn: strict typing, quality gates, trustworthy tests.*
 
 - [x] Ruff, strict mypy and pytest behind `make check`
-- [ ] Fix the failing tests, type errors and lint errors
-- [ ] Run integration tests on Postgres; SQLite cannot show locking or concurrency bugs
-- [ ] Commit a repeatable load test that verifies its own responses
-- [ ] CI running the same gates
+- [x] Fix the failing tests, type errors and lint errors
+- [x] Run integration tests on Postgres; SQLite cannot show locking or concurrency bugs
+- [x] Commit a repeatable load test that verifies its own responses
+- [x] CI running the same gates (takes effect once pushed)
 
 ## Phase 1: Correct and secure
 
@@ -35,11 +37,12 @@ reads the count and writes it back, so concurrent requests overwrite each other.
 - [ ] Store only the hash of API keys (stored in plaintext today), show the key once
 - [ ] Require an API key to create links; take the owner from the key, not the request body
 - [ ] Restrict stats to the link's owner
-- [ ] Return 404 and 410 for missing and expired links (500 today)
+- [x] Return 404 and 410 for missing and expired links
 - [ ] Stop sending exception text and SQL to clients
 - [ ] Retry on short-code collisions; handle simultaneous signups with the same email
 - [ ] Honour `is_active` on redirects
-- [ ] Make `db_url` required; remove `create_all` from startup
+- [x] Make `db_url` required
+- [ ] Remove `create_all` from startup
 
 ## Phase 2: Fast redirects
 
