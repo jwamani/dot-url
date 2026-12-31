@@ -17,7 +17,7 @@ _INSERT_CLICKS = text(
     "INSERT INTO link_clicks (id, link_id, clicked_at, ip_hash, user_agent) "
     "SELECT * FROM unnest(CAST(:ids AS uuid[]), CAST(:links AS uuid[]), "
     "CAST(:times AS timestamptz[]), CAST(:ips AS text[]), CAST(:agents AS text[])) "
-    "ON CONFLICT (id) DO NOTHING RETURNING link_id"
+    "ON CONFLICT (id, clicked_at) DO NOTHING RETURNING link_id"
 )
 _ADD_TO_TOTALS = text(
     "UPDATE short_links SET click_count = click_count + added.clicks "
