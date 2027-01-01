@@ -30,6 +30,7 @@ visitor ─▶ proxy ─▶ api (2 containers) ─▶ postgres
 | `redis` | Link cache and click queue | Slower, but working |
 | `postgres` | The data | Only cached links work |
 | `backup` | Saves the database every 6 hours ([guide](backups.md)) | No new backups |
+| `offsite` | Encrypts backups and sends them elsewhere ([guide](offsite-backups.md)), after `make offsite-setup` | Sent later |
 
 `api`, `worker` and `migrate` are the **same image** with different commands, so they can never be different
 versions of our code.
@@ -108,7 +109,8 @@ traces in memory only. To send them elsewhere, set `TRACES_URL` and `TRACES_SHAR
 
 ## Not solved yet
 
-- **Backups on another machine.** They are made and tested, but stay on the same disk ([guide](backups.md)).
+- **Backups on another machine.** Encrypted copies are made and tested, but go to test storage on the same disk until you
+  [switch to Backblaze](offsite-backups.md#3-switch-to-backblaze).
 - **One machine.** If it stops, everything stops.
 - **Attacks.** Rate limits and early refusal handle crowds and greedy users, but not a flood from many machines
   ([why](learning/05-overload.md#what-this-does-not-solve)). Put a firewall or a CDN in front for that.

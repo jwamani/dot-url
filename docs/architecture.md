@@ -34,6 +34,8 @@ flowchart TB
         backup[<b>Backup</b>]:::tool
     end
     files[/Files in deploy/backups/]:::outside
+    offsite[<b>Offsite</b><br/>encrypts and sends]:::tool
+    elsewhere[/Storage in<br/>another place/]:::outside
 
     visitor --> proxy --> api
     api -->|nearly every request| redis
@@ -41,7 +43,7 @@ flowchart TB
     redis -->|queued clicks| worker
     worker -->|batches| postgres
     postgres -->|every 6 hours| backup
-    backup --> files
+    backup --> files --> offsite --> elsewhere
 
     classDef ours fill:#dbeafe,stroke:#2563eb,color:#111
     classDef data fill:#dcfce7,stroke:#16a34a,color:#111
@@ -58,6 +60,7 @@ flowchart TB
 | Redis | Fast, shared, short-lived data | One |
 | Postgres | The truth | One |
 | Backup | Saves Postgres to files | One |
+| Offsite | Sends encrypted copies of those files elsewhere ([how](offsite-backups.md)) | One |
 
 The proxy faces the internet and cannot reach Redis or Postgres. The API is the only way in.
 
@@ -327,7 +330,8 @@ Only the queue holds something that exists nowhere else, so Redis writes to disk
 | The machine | Down | Down | Queued ones may be lost |
 
 The first four were tested under load ([containers](deployment.md#tested-by-breaking-it),
-[overload](learning/05-overload.md)). Data is restored from [backups](backups.md).
+[overload](learning/05-overload.md)). Data is restored from [backups](backups.md), or from their
+[copies in another place](offsite-backups.md) if the machine is gone.
 
 ## 9. Starting and deploying
 
