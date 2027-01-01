@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).parents[2]
-_TODAY = re.compile(r"^\*\*Today\*\*, `([^`]+)`.*?^```python\n(.*?)^```", re.MULTILINE | re.DOTALL)
+_TODAY = re.compile(r"^\*\*Today\*\*, `([^`]+)`.*?^```\w+\n(.*?)^```", re.MULTILINE | re.DOTALL)
 SNIPPETS = _TODAY.findall((ROOT / "docs/before-and-after.md").read_text())
 
 

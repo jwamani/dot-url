@@ -22,6 +22,7 @@ Every improvement in this project, told the same way:
 | 11 | [Old clicks](#11-old-clicks) | Store together what is removed together | 440 ms | 3 ms |
 | 12 | [Passwords in the log](#12-passwords-in-the-log) | Assume that every error gets logged | Values printed | Values hidden |
 | 13 | [The cost of tracing](#13-the-cost-of-tracing) | Pay only for what you use | About 8% slower | No measurable cost |
+| 14 | [Updates](#14-updates) | Bring the new one before you take the old one away | 30 of 30 clients failed | 0 failed |
 
 **See the old code yourself.** Each "before" names a commit. `5200c2d^` means "just before commit 5200c2d":
 
@@ -29,6 +30,8 @@ Every improvement in this project, told the same way:
 git show 5200c2d^:src/infrastructure/database/connection.py   # the old file
 git show 5200c2d                                              # what changed
 ```
+
+To run the old code and measure it, follow [experiment 9](try-it-yourself.md#9-measure-an-old-version-against-todays).
 
 `...` marks lines left out, and the `◀` comments exist only here.
 
@@ -525,6 +528,40 @@ left cannot be told apart from noise. Tracing *every* request cost about 35% (fi
 
 ---
 
+## 14. Updates
+
+**Before**, commit `fb36163`, `Makefile`: one command for starting and for updating.
+
+```make
+stack-up: deploy/.env | deploy/backups
+	$(STACK) up -d --build --wait
+```
+
+Compose stopped both API containers, and then started new ones. In between, nobody answered.
+
+**Principle: bring the new one before you take the old one away,** and only once it has shown that it works.
+
+**Today**, `deploy/update.sh`:
+
+```sh
+		if ! stack up --detach --no-deps --no-recreate --no-build --scale "api=$(($(count) + 1))" \
+			--wait --wait-timeout "$START_LIMIT" api; then
+...
+			echo "It is removed again, and the old version is still running." >&2
+...
+	docker stop "$container" >/dev/null
+```
+
+| Updating under load, two runs each | Before | After |
+| --- | --- | --- |
+| Failed | 30, 30 (every client once) | 0, 0 |
+| Seconds without any answer | About 4 | 0 |
+| Slowest answer | 3,036, 3,062 ms | 308, 276 ms |
+
+[Full lesson](learning/08-rolling-updates.md)
+
+---
+
 ## The principles together
 
 | Question to ask | Seen in |
@@ -537,3 +574,4 @@ left cannot be told apart from noise. Tracing *every* request cost about 35% (fi
 | How much does it read that it does not need? | 9, 11 |
 | What does this cost when nobody looks at it? | 10, 13 |
 | Who can read this? | 12 |
+| Who does the work while this is being replaced? | 14 |
