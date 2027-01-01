@@ -44,6 +44,8 @@ interfaces needed; link_repo.., user_repo.., cache_repo.., code_generator.
 
 ## running it
 
+to see it work, and break it on purpose, follow [try it yourself](docs/try-it-yourself.md).
+
 everything in containers, needing only docker: `make stack-up`, then <http://localhost:8080>. see
 [deployment](docs/deployment.md).
 
