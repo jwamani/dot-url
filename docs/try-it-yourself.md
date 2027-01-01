@@ -307,7 +307,8 @@ connection) and, for the hot link, `update` (waiting for the lock). Today both a
 These are lower than in the other documents, because more was running at the time. That is why you always measure both
 versions on the same day. Use any other commit from that list in the same way; the oldest ones have no load test yet.
 
-`make overload` does the same for too many visitors, a flood of signups, and a frozen Postgres or Redis.
+`make overload` does the same for too many visitors, a flood of signups, and a frozen Postgres or Redis. `make capacity`
+finds the limits of the complete service, and which part gives up first ([our results](load-report.md)).
 
 ---
 

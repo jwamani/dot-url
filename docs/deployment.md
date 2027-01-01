@@ -55,7 +55,8 @@ versions of our code.
 
 Set `API_REPLICAS` in `deploy/.env` and run `make stack-up` again. The proxy finds new containers within a
 second. Each process opens up to 15 database connections and Postgres allows 100, so the limit is 4 API containers and
-the worker: 75, and 90 during an update, when there is one more.
+the worker: 75, and 90 during an update, when there is one more. How much each adds is in the
+[load report](load-report.md).
 
 ## Tested by breaking it
 
