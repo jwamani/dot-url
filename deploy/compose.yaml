@@ -152,6 +152,61 @@ services:
     depends_on:
       migrate: {condition: service_completed_successfully}
 
+  # Encrypts each backup and sends it to another place. Set up with `make offsite-setup`.
+  offsite: &offsite
+    <<: *defaults
+    profiles: [offsite]
+    image: dot-url-offsite
+    build: offsite
+    init: true
+    user: ${BACKUP_USER:-1000:1000}
+    read_only: true
+    cap_drop: [ALL]
+    mem_limit: 256m
+    environment:
+      OFFSITE_ENDPOINT: ${OFFSITE_ENDPOINT:-}
+      OFFSITE_REGION: ${OFFSITE_REGION:-}
+      OFFSITE_BUCKET: ${OFFSITE_BUCKET:-}
+      OFFSITE_KEY_ID: ${OFFSITE_KEY_ID:-}
+      OFFSITE_KEY: ${OFFSITE_KEY:-}
+      OFFSITE_PUBLIC_KEY: ${OFFSITE_PUBLIC_KEY:-}
+      # Only to get backups back. Give them in the shell, and never keep them on the server.
+      OFFSITE_READ_KEY_ID: ${OFFSITE_READ_KEY_ID:-}
+      OFFSITE_READ_KEY: ${OFFSITE_READ_KEY:-}
+    volumes:
+      - type: bind
+        source: ./backups
+        target: /backups
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ./offsite-data/state
+        target: /state
+        bind: {create_host_path: false}
+    # Apart from the others: it talks to the internet, and needs nothing from them.
+    networks: [offsite]
+    healthcheck:
+      test: [CMD, /bin/sh, /offsite.sh, check]
+      interval: 1m
+      start_period: 1m
+      start_interval: 1s
+
+  # Behaves like cloud storage, for trying it out. The files are in deploy/offsite-data/storage.
+  offsite-storage:
+    <<: *offsite
+    profiles: [offsite-storage]
+    command: [storage]
+    volumes:
+      - type: bind
+        source: ./offsite-data/storage
+        target: /storage
+        bind: {create_host_path: false}
+    healthcheck:
+      test: [CMD, nc, -z, 127.0.0.1, "9000"]
+      interval: 10s
+      start_period: 10s
+      start_interval: 1s
+
   # Collects and shows traces, at http://localhost:16686. Only with `make tracing-up`.
   tracing:
     <<: *defaults
@@ -165,6 +220,7 @@ services:
 networks:
   front:
   back:
+  offsite:
 
 volumes:
   caddy-data:

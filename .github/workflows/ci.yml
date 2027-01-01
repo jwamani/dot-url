@@ -39,10 +39,11 @@ jobs:
           enable-cache: true
       - run: uv sync --locked
       - run: make slo-test
+      - run: make offsite-setup
       - run: make stack-up
       - run: make stack-test
       - run: make stack-update-test
-      - run: make backup backup-test
+      - run: make backup backup-test offsite-test
       - run: make restore BACKUP=latest
       - run: make stack-test
       - if: failure()
