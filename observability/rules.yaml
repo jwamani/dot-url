@@ -43,24 +43,28 @@ groups:
         labels: {severity: now}
         annotations:
           summary: "{{ $labels.app }}: too many requests fail ({{ $value | humanizePercentage }} in the last hour)"
+          action: "Look at the dashboard: which endpoint fails, and since when? If it began with an update, go back to the version before."
       # At this speed, five days do.
       - alert: AvailabilityBudgetBurnsSlowly
         expr: miss:availability:6h > 6 * 0.001 and miss:availability:30m > 6 * 0.001
         labels: {severity: today}
         annotations:
           summary: "{{ $labels.app }}: too many requests fail ({{ $value | humanizePercentage }} in the last 6 hours)"
+          action: "Not urgent, but it will not pass by itself. The log of the API shows the failed requests."
       # At this speed, two days use up the whole month's budget.
       - alert: LatencyBudgetBurnsFast
         expr: miss:latency:1h > 14.4 * 0.01 and miss:latency:5m > 14.4 * 0.01
         labels: {severity: now}
         annotations:
           summary: "{{ $labels.app }}: too many redirects take over 100 ms ({{ $value | humanizePercentage }} in the last hour)"
+          action: "Look at the dashboard for the slowest step: waiting for a connection, a query, or the CPU?"
       # At this speed, five days do.
       - alert: LatencyBudgetBurnsSlowly
         expr: miss:latency:6h > 6 * 0.01 and miss:latency:30m > 6 * 0.01
         labels: {severity: today}
         annotations:
           summary: "{{ $labels.app }}: too many redirects take over 100 ms ({{ $value | humanizePercentage }} in the last 6 hours)"
+          action: "Not urgent. Load tests cause this too."
 
   - name: clicks
     rules:
@@ -71,8 +75,47 @@ groups:
         labels: {severity: today}
         annotations:
           summary: "The worker is down. Clicks wait in the queue, up to 100,000 of them."
+          action: "Look at its log, then run: docker start dot-url-worker-1"
       - alert: ClickQueueGrows
         expr: min_over_time(click_queue_length[10m]) > 10000
         labels: {severity: today}
         annotations:
           summary: "{{ $labels.app }}: {{ $value }} clicks or more have been waiting for 10 minutes."
+          action: "The worker runs, but is too slow or cannot write. Look at its log."
+
+  - name: service
+    rules:
+      # Only if it ran during the last week. Looking once per 5 minutes is enough, and much cheaper.
+      - alert: ServiceIsDown
+        expr: max by (app) (max_over_time(up{app="stack"}[7d:5m])) == 1 unless max by (app) (up{app="stack"}) == 1
+        for: 1m
+        labels: {severity: now}
+        annotations:
+          summary: "The API is down: no container answers."
+          action: "Run: make stack-up. If you stopped it on purpose, also run: make metrics-down"
+
+  - name: backups
+    rules:
+      # A computer that just woke up gets ten minutes to catch up.
+      - alert: BackupIsLate
+        expr: time() - backup_newest_timestamp_seconds > backup_interval_seconds + 3600
+        for: 10m
+        labels: {severity: today}
+        annotations:
+          summary: "The newest backup is {{ $value | humanizeDuration }} old."
+          action: "Run: make backup, and see why it fails."
+      - alert: BackupCopyNotSent
+        expr: backups_not_sent > 0
+        for: 10m
+        labels: {severity: today}
+        annotations:
+          summary: "{{ $value }} backups have no copy in another place."
+          action: "Look at the log of offsite: is the storage reachable, and its key still valid?"
+      # Otherwise silence could mean that all is well, or that nobody is looking.
+      - alert: BackupsAreNotWatched
+        expr: up{app="stack backups"} == 0 and on () up{app="stack"} == 1
+        for: 10m
+        labels: {severity: today}
+        annotations:
+          summary: "Nobody is checking the backups."
+          action: "Run: make stack-up"

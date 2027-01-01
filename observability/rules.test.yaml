@@ -19,6 +19,7 @@ tests:
           - exp_labels: {app: stack, severity: now}
             exp_annotations:
               summary: "stack: too many requests fail (5% in the last hour)"
+              action: "Look at the dashboard: which endpoint fails, and since when? If it began with an update, go back to the version before."
       - {eval_time: 80m, alertname: LatencyBudgetBurnsFast, exp_alerts: []}
 
   # The same failures, but they stopped 20 minutes ago: nobody has to get up any more.
@@ -49,6 +50,7 @@ tests:
           - exp_labels: {app: stack, severity: now}
             exp_annotations:
               summary: "stack: too many redirects take over 100 ms (25% in the last hour)"
+              action: "Look at the dashboard for the slowest step: waiting for a connection, a query, or the CPU?"
 
   - interval: 1m
     input_series:
@@ -63,3 +65,50 @@ tests:
           - exp_labels: {app: stack worker, instance: c, severity: today}
             exp_annotations:
               summary: "The worker is down. Clicks wait in the queue, up to 100,000 of them."
+              action: "Look at its log, then run: docker start dot-url-worker-1"
+
+  # Backups every 6 hours. The newest is from the start, so it is late after 7 hours, and 10 minutes more.
+  - interval: 1m
+    input_series:
+      - {series: 'backup_newest_timestamp_seconds{app="stack backups"}', values: "0x600"}
+      - {series: 'backup_interval_seconds{app="stack backups"}', values: "21600x600"}
+      - {series: 'backups_not_sent{app="stack backups"}', values: "0x60 2x540"}
+    alert_rule_test:
+      - {eval_time: 419m, alertname: BackupIsLate, exp_alerts: []}
+      - eval_time: 480m
+        alertname: BackupIsLate
+        exp_alerts:
+          - exp_labels: {app: stack backups, severity: today}
+            exp_annotations:
+              summary: "The newest backup is 8h 0m 0s old."
+              action: "Run: make backup, and see why it fails."
+      - {eval_time: 60m, alertname: BackupCopyNotSent, exp_alerts: []}
+      - eval_time: 75m
+        alertname: BackupCopyNotSent
+        exp_alerts:
+          - exp_labels: {app: stack backups, severity: today}
+            exp_annotations:
+              summary: "2 backups have no copy in another place."
+              action: "Look at the log of offsite: is the storage reachable, and its key still valid?"
+
+  # Two containers: losing one is fine, losing both is not.
+  - interval: 1m
+    input_series:
+      - {series: 'up{app="stack", instance="a"}', values: "1x20 0x40"}
+      - {series: 'up{app="stack", instance="b"}', values: "1x40 0x20"}
+    alert_rule_test:
+      - {eval_time: 35m, alertname: ServiceIsDown, exp_alerts: []}
+      - eval_time: 45m
+        alertname: ServiceIsDown
+        exp_alerts:
+          - exp_labels: {app: stack, severity: now}
+            exp_annotations:
+              summary: "The API is down: no container answers."
+              action: "Run: make stack-up. If you stopped it on purpose, also run: make metrics-down"
+
+  # Never started here, as on a computer that only uses the development server.
+  - interval: 1m
+    input_series:
+      - {series: 'up{app="stack", instance="a"}', values: "0x60"}
+    alert_rule_test:
+      - {eval_time: 45m, alertname: ServiceIsDown, exp_alerts: []}
