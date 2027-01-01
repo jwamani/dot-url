@@ -10,11 +10,11 @@ How much the finished service can handle, what gives up first, and what to do ab
 | And at most on this laptop? | About **4,000 per second**, with 4 API containers |
 | What limits the speed? | Our Python code in the API. Each container fills one processor core |
 | What happens beyond that? | Waiting visitors, then quick refusals. Nothing broke |
-| What will run out first in real life? | **The disk, because of the backups.** At only 1 visit per second, a year of clicks needs about 154 GB |
+| What will run out first in real life? | **The disk, because of the backups.** At only 1 visit per second, a year of clicks needs about 62 GB |
 | What to do next? | Stop saving the same old clicks in every backup |
 
 The surprise is the second half: we made the service fast enough for 240 million visits a day, but this laptop could only
-*store* about 40,000 a day for a year.
+*store* about 100,000 a day for a year.
 
 Repeat it with `make stack-down`, then `make capacity`. It takes under four minutes.
 
@@ -88,19 +88,22 @@ This is where the real limit is. 2 million realistic clicks took:
 | In the database, with indexes | 346 bytes |
 | In **each** backup | 81 bytes |
 
-We keep 56 backups (four a day, for 14 days), and each holds *all* clicks again. So one click costs 346 bytes in the
-database, and 56 × 81 = 4,536 bytes in backups: **13 times as much**.
+We keep about 20 backups (all of the last 2 days, then one a day), and each holds *all* clicks again. So one click costs 346
+bytes in the database, and 20 × 81 = 1,620 bytes in backups: **5 times as much**.
+
+When this report was first written, it was 60 backups and 14 times as much. This table is why we
+[changed it](before-and-after.md#15-too-many-backups).
 
 Calculated from that, with clicks kept for 12 months:
 
-| Visits, on average | Database | One backup | All 56 backups |
-| --- | --- | --- | --- |
-| 0.1 per second (8,640 a day) | 1.1 GB | 0.3 GB | 14 GB |
-| 1 per second (86,400 a day) | 11 GB | 2.6 GB | **143 GB** |
-| 10 per second | 109 GB | 26 GB | **1,430 GB** |
+| Visits, on average | Database | One backup | All 20 backups | Before, with 60 |
+| --- | --- | --- | --- | --- |
+| 0.1 per second (8,640 a day) | 1.1 GB | 0.3 GB | 5 GB | 15 GB |
+| 1 per second (86,400 a day) | 11 GB | 2.6 GB | **51 GB** | 153 GB |
+| 10 per second | 109 GB | 26 GB | **511 GB** | 1,533 GB |
 
-- **This laptop** has 78 GB free. That is enough for an average of about 0.5 visits per second.
-- **Backblaze's free 10 GB** hold 30 days of backups only until there are about 1 million clicks.
+- **This laptop** has 78 GB free. That is enough for an average of about 1.2 visits per second.
+- **Backblaze's free 10 GB** hold 30 days of backups only until there are about 4 million clicks, at one a day.
 - **Restoring** 2 million clicks took 14 seconds. A year at 1 visit per second should take about 4 minutes.
 
 ## What to do next
@@ -109,7 +112,7 @@ In this order, because it is the order in which the limits arrive:
 
 | # | Step | Gain | Effort |
 | --- | --- | --- | --- |
-| 1 | Save finished months only once. They never change | At 1 visit per second: about 14 GB of backups instead of 143 | Medium |
+| 1 | Save finished months only once. They never change | At 1 visit per second: about 7 GB of backups instead of 51 | Medium |
 | 2 | Until then: lower `CLICK_RETENTION_MONTHS`, for example to 3 | A quarter of the space. Totals stay, old details go | One setting |
 | 3 | Set `API_REPLICAS=4` if it gets busy | 1.4 times the visits on this laptop | One setting |
 | 4 | Smaller clicks: the address hash as 32 bytes instead of 64 letters, each browser name stored once | Maybe a third less | Medium |

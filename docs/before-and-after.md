@@ -23,6 +23,7 @@ Every improvement in this project, told the same way:
 | 12 | [Passwords in the log](#12-passwords-in-the-log) | Assume that every error gets logged | Values printed | Values hidden |
 | 13 | [The cost of tracing](#13-the-cost-of-tracing) | Pay only for what you use | About 8% slower | No measurable cost |
 | 14 | [Updates](#14-updates) | Bring the new one before you take the old one away | 30 of 30 clients failed | 0 failed |
+| 15 | [Too many backups](#15-too-many-backups) | Keep many recent copies, and few old ones | 60 files | 20 files |
 
 **See the old code yourself.** Each "before" names a commit. `5200c2d^` means "just before commit 5200c2d":
 
@@ -562,6 +563,41 @@ Compose stopped both API containers, and then started new ones. In between, nobo
 
 ---
 
+## 15. Too many backups
+
+**Before**, commit `92ea19d`, `deploy/backup.sh`: every backup was kept for 14 days.
+
+```sh
+	find "$DIR" -name '*.dump' -mtime "+$KEEP_DAYS" -delete
+```
+
+Four a day for 14 days should be 56. It was 60, because `find` counts only full days, so "more than 14" starts at 15. Each
+file holds all clicks again.
+
+**Principle: keep many recent copies, and few old ones.** You may want this morning's backup instead of last night's. Nobody
+minds whether one from 11 days ago was made at 06:00 or at 12:00.
+
+**Today**, `deploy/backup.sh`:
+
+```sh
+		if older_than "$file" "$KEEP_DAYS"; then
+			rm "$file"
+		elif [ "$day" = "$previous" ] && older_than "$file" "$KEEP_ALL_DAYS"; then # ◀ old, and not the first of its day
+			rm "$file"
+```
+
+| 30 days of backups, replayed through both scripts | Before | After |
+| --- | --- | --- |
+| Files kept | 60 | 20 |
+| Most you can lose | 6 hours | 6 hours |
+| How far back you can go | 14 days | 13 to 14 days |
+| Backups for a year at 1 visit per second (calculated) | 153 GB | 51 GB |
+
+The price: after two days, you can only go back to the start of a day. And the [copies elsewhere](offsite-backups.md) are
+now made once a day, so losing the whole machine costs up to a day instead of 6 hours.
+
+---
+
 ## The principles together
 
 | Question to ask | Seen in |
@@ -575,3 +611,4 @@ Compose stopped both API containers, and then started new ones. In between, nobo
 | What does this cost when nobody looks at it? | 10, 13 |
 | Who can read this? | 12 |
 | Who does the work while this is being replaced? | 14 |
+| What does keeping this cost, and who will ever want it? | 11, 15 |
