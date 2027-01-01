@@ -31,7 +31,7 @@ visitor ─▶ proxy ─▶ api (2 containers) ─▶ postgres
 | `postgres` | The data | Only cached links work |
 | `backup` | Saves the database every 6 hours ([guide](backups.md)) | No new backups |
 | `backup-watch` | Tells Prometheus how old the backups are | A [message](messages.md) says that nobody checks them |
-| `offsite` | Encrypts backups and sends them elsewhere ([guide](offsite-backups.md)), after `make offsite-setup` | Sent later |
+| `offsite` | Encrypts one backup a day and sends it elsewhere ([guide](offsite-backups.md)), after `make offsite-setup` | Sent later |
 
 `api`, `worker` and `migrate` are the **same image** with different commands, so they can never be different
 versions of our code.

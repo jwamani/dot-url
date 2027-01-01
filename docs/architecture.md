@@ -60,7 +60,7 @@ flowchart TB
 | Redis | Fast, shared, short-lived data | One |
 | Postgres | The truth | One |
 | Backup | Saves Postgres to files | One |
-| Offsite | Sends encrypted copies of those files elsewhere ([how](offsite-backups.md)) | One |
+| Offsite | Sends an encrypted copy of the first file of each day elsewhere ([how](offsite-backups.md)) | One |
 
 The proxy faces the internet and cannot reach Redis or Postgres. The API is the only way in.
 
