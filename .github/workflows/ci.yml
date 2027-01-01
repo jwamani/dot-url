@@ -41,6 +41,7 @@ jobs:
       - run: make slo-test
       - run: make stack-up
       - run: make stack-test
+      - run: make stack-update-test
       - run: make backup backup-test
       - run: make restore BACKUP=latest
       - run: make stack-test

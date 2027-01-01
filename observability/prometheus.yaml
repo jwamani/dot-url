@@ -16,7 +16,7 @@ scrape_configs:
       - targets: ["127.0.0.1:9467"]
         labels: {app: loadtest worker}
       # The containers of deploy/compose.yaml. Ports without a container simply show as down.
-      - targets: ["127.0.0.1:9470", "127.0.0.1:9471", "127.0.0.1:9472", "127.0.0.1:9473"]
+      - targets: ["127.0.0.1:9470", "127.0.0.1:9471", "127.0.0.1:9472", "127.0.0.1:9473", "127.0.0.1:9474"]
         labels: {app: stack}
       - targets: ["127.0.0.1:9476"]
         labels: {app: stack worker}
