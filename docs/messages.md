@@ -41,7 +41,7 @@ Bring it back with `make stack-up`, and wait for "Solved".
 | `…BudgetBurnsFast` | Many requests fail, or are slow, right now | Rings |
 | `…BudgetBurnsSlowly` | The same, but slower | Silent |
 | `BackupIsLate` | No new backup for an hour longer than planned | Silent |
-| `BackupCopyNotSent` | A backup has no [copy elsewhere](offsite-backups.md) after an hour | Silent |
+| `BackupCopyNotSent` | The first backup of a day has no [copy elsewhere](offsite-backups.md) after an hour | Silent |
 | `BackupsAreNotWatched` | The program that checks the backups is gone | Silent |
 | `ClicksAreNotStored`, `ClickQueueGrows` | Visits are not being counted | Silent |
 

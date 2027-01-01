@@ -35,7 +35,7 @@ Grafana shows the development server and load tests; choose with the `app` menu.
 | `clicks_queued_total` | Clicks offered to the queue, by `result`; anything but `queued` went to Postgres |
 | `clicks_written_total` | Clicks that the worker stored |
 | `click_queue_length` | Clicks waiting, as reported by the worker |
-| `backup_newest_timestamp_seconds`, `backups_not_sent` | Age of the newest backup, and how many have no copy elsewhere |
+| `backup_newest_timestamp_seconds`, `backups_not_sent` | Age of the newest backup, and how many still lack the copy elsewhere that they need |
 | `process_cpu_seconds_total` | CPU time used; its rate is the number of cores in use |
 
 | `operation` | What it covers |
