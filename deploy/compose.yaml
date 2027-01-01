@@ -65,7 +65,7 @@ services:
     mem_limit: 512m
     deploy:
       replicas: ${API_REPLICAS:-2}
-    ports: ["127.0.0.1:9470-9473:9464"]
+    ports: ["127.0.0.1:9470-9474:9464"]
     networks: [front, back]
     healthcheck:
       test: [CMD, python, -c, "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/health', timeout=2)"]

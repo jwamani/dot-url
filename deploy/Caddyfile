@@ -5,9 +5,10 @@
 
 {$SITE_ADDRESS} {
 	reverse_proxy {
-		# Asks Docker for the current API containers, so scaling needs no change here.
+		# Asks Docker for the current API containers, so scaling needs no change here. Often, because
+		# an update replaces them one by one (see update.sh).
 		dynamic a api 8000 {
-			refresh 5s
+			refresh 1s
 		}
 		lb_policy least_conn
 		# Try another container for up to 3 seconds if one cannot be reached, as in a restart.
