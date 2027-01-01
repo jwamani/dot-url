@@ -1,5 +1,5 @@
 #!/bin/sh
-# Prove that a copy can be used: send the newest backup, get it back, compare and restore it.
+# Prove that a copy can be used: send what is missing, get the newest copy back, compare and restore it.
 # Usage: make offsite-test
 set -eu
 cd "$(dirname "$0")/.."

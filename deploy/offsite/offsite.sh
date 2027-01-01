@@ -40,12 +40,22 @@ send() { # name
 	fi
 }
 
+# The first backup of each day. The same ones stay in backup.sh, so both places agree.
+to_send() {
+	previous=
+	for file in "$BACKUPS"/dot-url-*T*Z.dump; do
+		[ -e "$file" ] || continue
+		[ "${file%T*}" = "$previous" ] || echo "$file"
+		previous=${file%T*}
+	done
+}
+
 send_new() {
 	configured
 	mkdir -p "$STATE"
-	for file in "$BACKUPS"/*.dump; do
+	for file in $(to_send); do
 		name=$(basename "$file")
-		[ ! -e "$file" ] || [ -e "$STATE/$name" ] || send "$name" || return 1
+		[ -e "$STATE/$name" ] || send "$name" || return 1
 	done
 	# Forget files that are gone here. The storage deletes its own copies, by its own rules.
 	for mark in "$STATE"/*.dump; do
@@ -53,11 +63,11 @@ send_new() {
 	done
 }
 
-# Every backup older than an hour must have been sent.
+# What should be sent must have been sent within an hour.
 check() {
 	configured
-	for file in $(find "$BACKUPS" -name '*.dump' -mmin +60); do
-		[ -e "$STATE/$(basename "$file")" ] || { echo "Not sent: $file"; return 1; }
+	for file in $(to_send); do
+		[ -e "$STATE/$(basename "$file")" ] || [ -z "$(find "$file" -mmin +60)" ] || { echo "Not sent: $file"; return 1; }
 	done
 }
 
