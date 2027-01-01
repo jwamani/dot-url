@@ -152,6 +152,36 @@ services:
     depends_on:
       migrate: {condition: service_completed_successfully}
 
+  # Tells Prometheus about the backups, so that it can warn when they stop.
+  backup-watch:
+    <<: *defaults
+    image: dot-url
+    command: [python, /backup_metrics.py]
+    user: ${BACKUP_USER:-1000:1000}
+    read_only: true
+    cap_drop: [ALL]
+    mem_limit: 64m
+    environment:
+      BACKUP_EVERY_HOURS: ${BACKUP_EVERY_HOURS:-6}
+      OFFSITE_ENDPOINT: ${OFFSITE_ENDPOINT:-}
+      OFFSITE_BUCKET: ${OFFSITE_BUCKET:-}
+    volumes:
+      - ./backup_metrics.py:/backup_metrics.py:ro
+      - type: bind
+        source: ./backups
+        target: /backups
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ./offsite-data/state
+        target: /state
+        read_only: true
+        bind: {create_host_path: false}
+    ports: ["127.0.0.1:9477:9477"]
+    networks: [watch]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+
   # Encrypts each backup and sends it to another place. Set up with `make offsite-setup`.
   offsite: &offsite
     <<: *defaults
@@ -221,6 +251,7 @@ networks:
   front:
   back:
   offsite:
+  watch:
 
 volumes:
   caddy-data:

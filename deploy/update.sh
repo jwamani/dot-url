@@ -59,6 +59,6 @@ done
 
 # Clicks wait in the queue meanwhile. This also applies a changed API_REPLICAS.
 echo "Replacing the worker..."
-stack up --detach --no-deps --no-build --wait api worker
+stack up --detach --no-deps --no-build --wait api worker backup-watch
 trap - EXIT
 echo "Done: $(count) API containers and the worker run the new version."
