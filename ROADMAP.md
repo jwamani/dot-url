@@ -156,7 +156,10 @@ second and the typical wait fell from 217 to 47 ms. A frozen Postgres no longer 
 - [x] Metrics for queue lag, added along with the click pipeline
 - [x] OpenTelemetry traces from request to database and worker (`make tracing-up`)
 - [x] Objectives for redirect latency and availability, with a dashboard and tested alerts
-- [ ] Send alerts to a person, and check the service from another machine
+- [x] Send alerts as messages, to a stand-in for Telegram for now ([guide](docs/messages.md))
+- [ ] Use the real Telegram ([steps](docs/messages.md#4-get-them-on-your-phone))
+- [ ] Check the service from another machine, and notice when this one is silent
+- [ ] Check what the 30 day rules cost Prometheus once there are 30 days of data
 
 **Result** ([lesson](docs/learning/07-visibility.md)): one trace follows a visit into the worker, at no measurable cost with
 1% of requests traced. It also exposed requests that hung while Postgres was frozen; they now get an answer within 3 s.
@@ -169,7 +172,7 @@ second and the typical wait fell from 217 to 47 ms. A frozen Postgres no longer 
 - [x] Backups, with a tested restore ([guide](docs/backups.md))
 - [x] Encrypted copies of the backups, with a tested way back ([guide](docs/offsite-backups.md)); test storage for now
 - [ ] Send them to Backblaze ([steps](docs/offsite-backups.md#3-switch-to-backblaze))
-- [ ] A message when a backup is late
+- [x] A message when a backup is late ([guide](docs/messages.md))
 - [x] Replace containers one by one, so that updates fail no requests ([lesson](docs/learning/08-rolling-updates.md))
 - [x] Several API containers, with the total connection count planned
 - [ ] Final load report: where it saturates, what limits it, and what to do next

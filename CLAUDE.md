@@ -12,6 +12,7 @@ A URL shortener built to learn FastAPI and backend engineering, including behavi
 - `make overload`: what visitors get beyond the limits, and while Postgres or Redis hangs
 - `make metrics-up`: Prometheus and Grafana at localhost:3001 (see `docs/metrics.md`)
 - `make tracing-up`: the containers plus traces at localhost:16686; `make slo-test`: check the alert rules
+- `make message-test`, `make message-log`: see `docs/messages.md`
 - `make stack-up`, `make stack-test`: the whole service in containers at localhost:8080, and a check of it
   (see `docs/deployment.md`)
 - `make stack-update`: new code without a pause; `make visitors`: see what visitors notice meanwhile
@@ -72,6 +73,7 @@ interfaces in `application/interfaces`, and `container.py` wires them together.
 - Performance claims need before and after numbers from the same machine and workload. Check that
   every response was the expected one before trusting a benchmark.
 - An improvement goes into `docs/before-and-after.md`: old code from git, principle, new code, numbers.
+- An alert has a `severity`, a `summary`, an `action` that someone can take, and a case in `rules.test.yaml`.
 - New operations that wait on something (cache, queue, network) report a duration metric.
 - A new command or behaviour that someone can see gets a step in `docs/try-it-yourself.md`, with real output.
 
