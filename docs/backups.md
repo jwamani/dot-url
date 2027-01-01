@@ -25,8 +25,9 @@ The `backup` container runs `pg_dump`, which reads one consistent moment while e
 
 - **A file only gets its final name once it is complete and has been read back in full.** Half a backup never
   looks like a whole one.
-- **Old files are deleted after 14 days, but only after a new backup succeeded.** If backups break, the last good
-  one stays.
+- **All backups of the last 2 days are kept, and then only the first of each day, for 14 days.** That makes about 20
+  files. Days are counted in UTC. Backups you make by hand follow the same rule, so copy one elsewhere to keep it.
+- **Old files are only deleted after a new backup succeeded.** If backups break, the last good one stays.
 - **The container turns `unhealthy`** when a backup is an hour late. See it with
   `docker compose -f deploy/compose.yaml ps`. You also get a [message](messages.md).
 - **They are normal files in `deploy/backups`,** not in a Docker volume, so `docker compose down -v` spares them.
@@ -45,7 +46,7 @@ wrong file is an easy mistake. Going back is another swap, and the script prints
 
 1. **Look at the files first:** `ls -l deploy/backups`. Pick one from before the loss, by name. Do not use `latest`:
    the new, empty database is backed up too, so the newest file may contain nothing.
-2. **Copy that file somewhere else,** so that the 14 day limit cannot delete it.
+2. **Copy that file somewhere else,** so that it cannot be deleted for being old.
 3. `make stack-up`, which creates an empty database if the volume is gone.
 4. `make restore BACKUP=<that file>`, then `make stack-test`.
 
@@ -60,8 +61,12 @@ wrong file is an easy mistake. Going back is another swap, and the script prints
 
 ## They grow faster than the database
 
-Each backup holds everything again, including clicks from months ago that never change. With 56 of them, they take about 13
-times as much space as the clicks in the database. The [load report](load-report.md#space) has the numbers, and the plan.
+Each backup holds everything again, including clicks from months ago that never change. With 20 of them, they take about 5
+times as much space as the clicks in the database. It was 14 times when we kept all of them for 14 days
+([before and after](before-and-after.md#15-too-many-backups)). The [load report](load-report.md#space) has the numbers.
+
+See which ones are kept, with 30 days of empty pretend backups in a temporary folder:
+[experiment 10](try-it-yourself.md#10-lose-the-data-and-get-it-back).
 
 ## What this does not protect against
 

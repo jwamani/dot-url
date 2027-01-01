@@ -1,7 +1,8 @@
 # Backups in another place
 
 The [backups](backups.md) are on the same disk as the database. If that disk dies, or the laptop is stolen, both are
-gone. So each backup is also encrypted and sent somewhere else.
+gone. So the first backup of each day is also encrypted and sent somewhere else. If the whole machine is lost, you lose up to a
+day of changes, and not 6 hours.
 
 1. [Try it on this machine](#1-try-it-on-this-machine), with test storage
 2. [How it works](#2-how-it-works)
@@ -15,7 +16,7 @@ gone. So each backup is also encrypted and sent somewhere else.
 ```sh
 make offsite-setup    # once: creates the keys, and adds settings to deploy/.env
 make stack-up         # starts the copying, and test storage that behaves like a cloud
-make offsite-test     # send the newest backup, get it back, decrypt it, compare it and restore it
+make offsite-test     # send what is missing, get the newest copy back, decrypt it, compare it and restore it
 ```
 
 ```text
@@ -64,7 +65,8 @@ in `deploy/backups`, and the copy in the other place.
 | The storage deletes old files by its own rule | The server is not allowed to |
 | We remember what was sent, in `deploy/offsite-data/state` | The server may not look |
 | A separate container, on its own network | It talks to the internet, and cannot reach the database |
-| `offsite` is *unhealthy* if a backup was not sent within an hour | A copy that silently stopped is the usual way to lose data |
+| Only the first backup of each day is sent | The storage keeps everything for 30 days, and cannot thin it out like we do here |
+| `offsite` is *unhealthy* if that one was not sent within an hour | A copy that silently stopped is the usual way to lose data |
 
 Tested by breaking it:
 
@@ -83,9 +85,9 @@ See what it is doing with `docker compose -f deploy/compose.yaml logs offsite`.
 The commands below come from the help of Backblaze's own tool, version 5.0.4. **We have not run this part against a real
 account yet**, so `make offsite-test` at the end is what proves it.
 
-**Cost:** the first 10 GB are free ([prices](https://www.backblaze.com/cloud-storage/pricing)). It keeps about 120 backups (four a
-day, for 30 days). With today's 8 MB each, that is about 1 GB. But each backup holds all clicks again, so **from about
-1 million clicks on, you pay** ([the numbers](load-report.md#space)). Look at the size now and then.
+**Cost:** the first 10 GB are free ([prices](https://www.backblaze.com/cloud-storage/pricing)). It keeps about 30 backups (one a
+day, for 30 days). With today's 8 MB each, that is about 0.25 GB. But each backup holds all clicks again, so **from about
+4 million clicks on, you pay** ([the numbers](load-report.md#space)). Look at the size now and then.
 
 ### Create the storage
 
