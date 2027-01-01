@@ -1,6 +1,7 @@
 # Architecture
 
-How dot-url is put together, from the outside in. Each section can be read alone.
+How dot-url is put together, from the outside in. Each section can be read alone. To see it work, and break it, follow
+[try it yourself](try-it-yourself.md).
 
 1. [The big picture](#1-the-big-picture)
 2. [Following a redirect](#2-following-a-redirect)
@@ -347,6 +348,24 @@ flowchart LR
 ```
 
 Each part waits for the ones before it. More: [deployment](deployment.md).
+
+### Updating
+
+New code replaces the API containers one at a time. An old one only stops once a new one works.
+
+```mermaid
+flowchart LR
+    build[Build and<br/>migrate]:::ours --> start[Start one<br/>new container]:::ours --> healthy{Healthy?}:::ours
+    healthy -->|yes| stop[Stop one<br/>old container]:::ours
+    stop -->|old ones left| start
+    stop -->|none left| worker[Replace<br/>the worker]:::ours
+    healthy -->|no| keep[Remove it,<br/>keep the old version]:::refuse
+
+    classDef ours fill:#dbeafe,stroke:#2563eb,color:#111
+    classDef refuse fill:#fee2e2,stroke:#dc2626,color:#111
+```
+
+More: [updating without a pause](learning/08-rolling-updates.md).
 
 ### Watching it
 
