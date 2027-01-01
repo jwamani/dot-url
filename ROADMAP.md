@@ -1,5 +1,7 @@
 # Roadmap
 
+To see what each phase gave, [try it yourself](docs/try-it-yourself.md).
+
 Each phase ends with `make check` passing and, where performance is involved, new numbers in the
 table below. Order matters: correct first, then measured, then fast.
 
@@ -135,7 +137,7 @@ removed in 3 instead of 440 ms, and 2 million clicks migrated while writes waite
 - [x] Reject excess work early instead of queueing it without limit
 - [x] Time limits for connections and queries
 - [x] Liveness endpoint and graceful shutdown
-- [ ] Readiness endpoint, if something needs it
+- [x] Readiness endpoint: decided against ([why](docs/learning/08-rolling-updates.md#no-readiness-check))
 - [x] Failure tests: freeze Redis, freeze Postgres and exhaust the pool during load (`make overload`)
 
 **Result** ([lesson](docs/learning/05-overload.md)): with 1,000 connections, good answers rose from 1,404 to 1,983 per
@@ -167,7 +169,7 @@ second and the typical wait fell from 217 to 47 ms. A frozen Postgres no longer 
 - [x] Backups, with a tested restore ([guide](docs/backups.md))
 - [ ] Copy the backups to another machine, encrypted
 - [ ] A message when a backup is late
-- [ ] Replace containers one by one, so that updates fail no requests
+- [x] Replace containers one by one, so that updates fail no requests ([lesson](docs/learning/08-rolling-updates.md))
 - [x] Several API containers, with the total connection count planned
 - [ ] Final load report: where it saturates, what limits it, and what to do next
 
