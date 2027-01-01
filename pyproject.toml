@@ -66,6 +66,6 @@ extend-immutable-calls = ["fastapi.Depends"]
 [tool.mypy]
 strict = true
 python_version = "3.12"
-files = ["src", "tests", "loadtests", "deploy"]
+files = ["src", "tests", "loadtests", "deploy", "observability"]
 explicit_package_bases = true
 plugins = ["pydantic.mypy"]
