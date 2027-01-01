@@ -1,5 +1,8 @@
 # Bottlenecks
 
+This was the situation after Phase 2, with notes on what fixed it. For the finished service, read the
+[load report](load-report.md).
+
 Everything known to limit the service, with evidence, so that we choose work by what it gains. Measured on
 2026-12-31 after Phase 2, so "today" below means before Phase 3, on one 12-core laptop that also ran Postgres, Redis and the load generator.
 
