@@ -4,3 +4,5 @@ __pycache__/*
 
 **mako
 deploy/backups/
+deploy/offsite-data/
+deploy/offsite-private-key.txt
