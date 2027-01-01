@@ -17,6 +17,41 @@ services:
       - ./rules.yaml:/etc/prometheus/rules.yaml:ro
       - prometheus-data:/prometheus
 
+  # Turns alerts into messages. See docs/messages.md.
+  alertmanager:
+    image: prom/alertmanager:v0.35.1
+    network_mode: host
+    # It cannot read settings from the environment itself.
+    entrypoint:
+      - sh
+      - -ec
+      - |
+        umask 077
+        sed -e "s|TELEGRAM_API_URL|$$TELEGRAM_API_URL|" -e "s|TELEGRAM_BOT_TOKEN|$$TELEGRAM_BOT_TOKEN|" \
+          -e "s|TELEGRAM_CHAT_ID|$$TELEGRAM_CHAT_ID|" /alertmanager.yaml >/tmp/alertmanager.yaml
+        exec alertmanager --config.file=/tmp/alertmanager.yaml --storage.path=/alertmanager \
+          --web.listen-address=127.0.0.1:9093 --cluster.listen-address=
+    environment:
+      TELEGRAM_API_URL: ${TELEGRAM_API_URL:-http://127.0.0.1:8081}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-1:stand-in}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-1}
+    volumes:
+      - ./alertmanager.yaml:/alertmanager.yaml:ro
+      - alertmanager-data:/alertmanager
+
+  # Shows the messages at http://localhost:8081, until you use the real Telegram.
+  telegram-stand-in:
+    image: python:3.13-slim
+    network_mode: host
+    command: [python, /telegram_stand_in.py]
+    init: true
+    read_only: true
+    user: "65534"
+    deploy:
+      replicas: ${TELEGRAM_STAND_IN:-1}
+    volumes:
+      - ./telegram_stand_in.py:/telegram_stand_in.py:ro
+
   grafana:
     # The slim image has no data source plugins, so the one we use is installed on the first start.
     # The volume keeps it: later starts need no network.
@@ -51,5 +86,6 @@ services:
       - grafana-data:/var/lib/grafana
 
 volumes:
+  alertmanager-data:
   prometheus-data:
   grafana-data:
