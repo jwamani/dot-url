@@ -60,8 +60,8 @@ wrong file is an easy mistake. Going back is another swap, and the script prints
 
 ## What this does not protect against
 
-- **Losing the machine or its disk.** The backups are on the same disk as the database. Copy them elsewhere,
-  encrypted, for example with [restic](https://restic.net).
+- **Losing the machine or its disk.** These backups are on the same disk as the database. Encrypted copies go to
+  [another place](offsite-backups.md), once you have set that up.
 - **Losing `deploy/.env`.** It is not in the backups. Keep a copy of `IP_HASH_KEY` in a password manager; without
   it, returning visitors look new.
 - **Clicks waiting in Redis,** normally a fraction of a second's worth.
