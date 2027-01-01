@@ -200,5 +200,5 @@ You lose what was created after the last backup, at most 6 hours.
 
 ## Not solved yet
 
-- **Nobody tells you** when copies stop. The container turns `unhealthy`, but you have to look.
+- **Messages need `make metrics-up`.** With it, you [hear](messages.md) when a backup or a copy is missing.
 - **The laptop must be on.** Nothing is saved or sent while it sleeps.

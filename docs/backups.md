@@ -28,7 +28,7 @@ The `backup` container runs `pg_dump`, which reads one consistent moment while e
 - **Old files are deleted after 14 days, but only after a new backup succeeded.** If backups break, the last good
   one stays.
 - **The container turns `unhealthy`** when a backup is an hour late. See it with
-  `docker compose -f deploy/compose.yaml ps`. Nothing sends you a message yet.
+  `docker compose -f deploy/compose.yaml ps`. You also get a [message](messages.md).
 - **They are normal files in `deploy/backups`,** not in a Docker volume, so `docker compose down -v` spares them.
   Only you can read them, because they contain email addresses and password hashes.
 
