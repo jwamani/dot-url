@@ -58,6 +58,11 @@ wrong file is an easy mistake. Going back is another swap, and the script prints
 | A backup cut in half | Refused by the test and by the restore; live data unchanged |
 | `pg_dump` could not log in | Reported as failed; older backups kept |
 
+## They grow faster than the database
+
+Each backup holds everything again, including clicks from months ago that never change. With 56 of them, they take about 13
+times as much space as the clicks in the database. The [load report](load-report.md#space) has the numbers, and the plan.
+
 ## What this does not protect against
 
 - **Losing the machine or its disk.** These backups are on the same disk as the database. Encrypted copies go to

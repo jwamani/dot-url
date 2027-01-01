@@ -83,8 +83,9 @@ See what it is doing with `docker compose -f deploy/compose.yaml logs offsite`.
 The commands below come from the help of Backblaze's own tool, version 5.0.4. **We have not run this part against a real
 account yet**, so `make offsite-test` at the end is what proves it.
 
-**Cost:** the first 10 GB are free ([prices](https://www.backblaze.com/cloud-storage/pricing)). Two weeks of our backups are
-about 0.5 GB.
+**Cost:** the first 10 GB are free ([prices](https://www.backblaze.com/cloud-storage/pricing)). It keeps about 120 backups (four a
+day, for 30 days). With today's 8 MB each, that is about 1 GB. But each backup holds all clicks again, so **from about
+1 million clicks on, you pay** ([the numbers](load-report.md#space)). Look at the size now and then.
 
 ### Create the storage
 
