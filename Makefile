@@ -1,5 +1,5 @@
 .PHONY: check lint format-check types test loadtest overload metrics-up metrics-down stack-up stack-update stack-update-test visitors stack-down stack-test tracing-up slo-test \
-	backup backup-test restore offsite-setup offsite-test offsite-fetch fix
+	backup backup-test restore offsite-setup offsite-test offsite-fetch message-test message-log fix
 
 # Run the gates in parallel with: make -j4 check
 check: lint format-check types test
@@ -31,6 +31,14 @@ slo-test:
 # Prometheus and Grafana; the dashboard is at http://localhost:3001
 metrics-up:
 	docker compose -f observability/compose.yaml up -d
+
+# Send yourself a test message, the way a real alert travels
+message-test:
+	uv run --no-sync python observability/message_test.py
+
+# What happened to the messages
+message-log:
+	docker compose -f observability/compose.yaml logs --tail 30 alertmanager telegram-stand-in
 
 metrics-down:
 	docker compose -f observability/compose.yaml down
