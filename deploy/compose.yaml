@@ -182,7 +182,7 @@ services:
     depends_on:
       migrate: {condition: service_completed_successfully}
 
-  # Encrypts each backup and sends it to another place. Set up with `make offsite-setup`.
+  # Encrypts the first backup of each day and sends it to another place. Set up with `make offsite-setup`.
   offsite: &offsite
     <<: *defaults
     profiles: [offsite]
