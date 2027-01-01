@@ -9,7 +9,7 @@ import re
 import signal
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 from prometheus_client import CollectorRegistry, start_http_server
@@ -43,11 +43,13 @@ class BackupCollector(Collector):
             late = time.time() - TIME_TO_SEND_SECONDS
             unsent = [
                 name
-                for name, made in times.items()
-                if made < late and not (self._sent / name).exists()
+                for name in first_of_each_day(times)
+                if times[name] < late and not (self._sent / name).exists()
             ]
             yield GaugeMetricFamily(
-                "backups_not_sent", "Backups without a copy elsewhere after an hour", len(unsent)
+                "backups_not_sent",
+                "Backups still without the copy elsewhere that they need",
+                len(unsent),
             )
 
     def _times(self) -> dict[str, float]:
@@ -58,6 +60,14 @@ class BackupCollector(Collector):
             except FileNotFoundError:
                 continue  # Deleted between listing and looking, because it was too old.
         return times
+
+
+def first_of_each_day(names: Iterable[str]) -> list[str]:
+    """Pick the ones that offsite.sh sends: dot-url-20270101T001855Z.dump, one for each date."""
+    first: dict[str, str] = {}
+    for name in sorted(names):
+        first.setdefault(name.partition("T")[0], name)
+    return list(first.values())
 
 
 def sent_folder(state: Path, endpoint: str, bucket: str) -> Path | None:

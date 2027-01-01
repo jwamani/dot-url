@@ -41,14 +41,15 @@ def test_no_backup_at_all_looks_very_old_and_not_missing(tmp_path: Path) -> None
     assert registry.get_sample_value("backup_newest_timestamp_seconds") == 0
 
 
-def test_counts_only_late_backups_without_a_copy(tmp_path: Path) -> None:
+def test_counts_only_the_first_of_each_day_and_only_if_late(tmp_path: Path) -> None:
     backups, sent = tmp_path / "backups", tmp_path / "sent"
     backups.mkdir()
     sent.mkdir()
-    _backup(backups, "copied.dump", 8)
-    (sent / "copied.dump").touch()
-    _backup(backups, "forgotten.dump", 2)
-    _backup(backups, "just-made.dump", 0.5)
+    _backup(backups, "dot-url-20270101T000000Z.dump", 40)
+    (sent / "dot-url-20270101T000000Z.dump").touch()
+    _backup(backups, "dot-url-20270102T000000Z.dump", 16)  # Forgotten.
+    _backup(backups, "dot-url-20270102T060000Z.dump", 10)  # Not the first of its day.
+    _backup(backups, "dot-url-20270103T000000Z.dump", 0.5)  # Still has time.
 
     assert _registry(backups, sent).get_sample_value("backups_not_sent") == 1
 
