@@ -46,5 +46,7 @@ jobs:
       - run: make backup backup-test offsite-test
       - run: make restore BACKUP=latest
       - run: make stack-test
+      - run: make metrics-up
+      - run: make message-test
       - if: failure()
-        run: docker compose -f deploy/compose.yaml logs --no-color
+        run: docker compose -f deploy/compose.yaml logs --no-color; make message-log
