@@ -1,4 +1,4 @@
-.PHONY: check lint format-check types test loadtest overload metrics-up metrics-down stack-up stack-down stack-test tracing-up slo-test \
+.PHONY: check lint format-check types test loadtest overload metrics-up metrics-down stack-up stack-update stack-update-test visitors stack-down stack-test tracing-up slo-test \
 	backup backup-test restore fix
 
 # Run the gates in parallel with: make -j4 check
@@ -41,6 +41,18 @@ export BACKUP_USER := $(shell id -u):$(shell id -g)
 # The whole service in containers, at http://localhost:8080
 stack-up: deploy/.env | deploy/backups
 	$(STACK) up -d --build --wait
+
+# Switch to the code in this folder, one container at a time, without visitors noticing
+stack-update: deploy/.env
+	deploy/update.sh
+
+# The same under load; fails if a single request fails
+stack-update-test:
+	uv run --no-sync python deploy/visitors.py deploy/update.sh
+
+# Simulated visitors until Ctrl+C. Break something in another terminal, and see what they notice
+visitors:
+	uv run --no-sync python deploy/visitors.py
 
 # Keeps the data
 stack-down:
