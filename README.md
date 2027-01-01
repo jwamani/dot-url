@@ -11,6 +11,8 @@ how it all fits together, with drawings: [architecture](docs/architecture.md).
 
 what was slow or wrong, the old code, the principle and the new code: [before and after](docs/before-and-after.md).
 
+how much it can handle, and what gives up first: [load report](docs/load-report.md).
+
 ## components
 
 1. API
