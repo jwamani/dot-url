@@ -167,7 +167,8 @@ second and the typical wait fell from 217 to 47 ms. A frozen Postgres no longer 
 
 - [x] Small non-root image, and Compose for the full stack ([guide](docs/deployment.md)), done early
 - [x] Backups, with a tested restore ([guide](docs/backups.md))
-- [ ] Copy the backups to another machine, encrypted
+- [x] Encrypted copies of the backups, with a tested way back ([guide](docs/offsite-backups.md)); test storage for now
+- [ ] Send them to Backblaze ([steps](docs/offsite-backups.md#3-switch-to-backblaze))
 - [ ] A message when a backup is late
 - [x] Replace containers one by one, so that updates fail no requests ([lesson](docs/learning/08-rolling-updates.md))
 - [x] Several API containers, with the total connection count planned
