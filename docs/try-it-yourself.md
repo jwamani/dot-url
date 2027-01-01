@@ -1,6 +1,6 @@
 # Try it yourself
 
-Eleven experiments, from a first visit to breaking things on purpose. Each has the commands, what we saw, and why. The
+Twelve experiments, from a first visit to breaking things on purpose. Each has the commands, what we saw, and why. The
 output is real, from one laptop: your numbers will differ, but the pattern should not.
 
 | # | Experiment | Takes |
@@ -16,6 +16,7 @@ output is real, from one laptop: your numbers will differ, but the pattern shoul
 | 9 | [Measure an old version against today's](#9-measure-an-old-version-against-todays) | 3 minutes |
 | 10 | [Lose the data and get it back](#10-lose-the-data-and-get-it-back) | 1 minute |
 | 11 | [Lose the backups too](#11-lose-the-backups-too) | 3 minutes |
+| 12 | [Get a message when it breaks](#12-get-a-message-when-it-breaks) | 5 minutes |
 
 ## Before you start
 
@@ -340,6 +341,25 @@ OK: dot-url-20270101T001855Z.dump restored in 1 s: 33 users, 31 links, 284244 cl
 
 Then follow [backups in another place](offsite-backups.md#1-try-it-on-this-machine): look at the encrypted files, delete
 the originals, and get them back.
+
+---
+
+## 12. Get a message when it breaks
+
+Keep <http://localhost:8081> open. It shows what your phone would show.
+
+```sh
+make message-test
+docker stop $(docker compose -f deploy/compose.yaml ps -q api)
+```
+
+```text
+🔴 The API is down: no container answers.
+Run: make stack-up. If you stopped it on purpose, also run: make metrics-down
+```
+
+It came 98 seconds after stopping: one minute to be sure, and some time to notice and to collect related alerts. Repair it
+with `make stack-up`, and "Solved" follows. More: [messages](messages.md).
 
 ---
 

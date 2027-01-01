@@ -84,8 +84,8 @@ An alert for each error is ignored after a week. Ours look at how *fast* the bud
 | `…BudgetBurnsFast` | 14.4 times too fast, over 1 hour | 2 days | Now |
 | `…BudgetBurnsSlowly` | 6 times too fast, over 6 hours | 5 days | Today |
 
-Each also checks a short period (5 or 30 minutes), so that it stops soon after the problem does. Two more watch what
-the objectives cannot see: `ClicksAreNotStored` and `ClickQueueGrows`. Redirects work perfectly while the counts stop.
+Each also checks a short period (5 or 30 minutes), so that it stops soon after the problem does. Others watch what
+the objectives cannot see. With `ClicksAreNotStored`, for example, redirects work perfectly while the counts stop.
 
 The rules are in `observability/rules.yaml`. An alert that never fires looks the same as one that is broken, so
 `make slo-test` feeds them invented failures and checks which ones fire.
@@ -94,8 +94,7 @@ The rules are in `observability/rules.yaml`. An alert that never fires looks the
 
 - **Failures before our code are invisible.** If the proxy or the whole machine is down, nobody counts the failed
   requests. Only a check from *another* machine can see that.
-- **Nobody is called yet.** Prometheus shows alerts at <http://localhost:9090/alerts>. Sending them to a phone needs
-  Alertmanager and somewhere to send to.
+- **Alerts need a way to reach you.** They are sent as [messages](../messages.md), at first to a stand-in on this machine.
 - **A quiet service jumps.** With 100 visits in a day, a single failure is 1%.
 - **History is needed.** The 30-day numbers mean little until there are 30 days of them.
 
