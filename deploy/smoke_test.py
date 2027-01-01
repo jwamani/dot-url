@@ -17,6 +17,8 @@ def main(base_url: str) -> None:
     with httpx.Client(base_url=base_url, timeout=10) as client:
         email = f"smoke-{uuid4().hex}@example.com"
         user = client.post("/api/users", json={"email": email, "password": uuid4().hex})
+        if user.status_code == 429:
+            raise SystemExit("Too many signups from this address (see SIGNUPS_PER_HOUR).")
         user.raise_for_status()
         owner = {"Authorization": f"Bearer {user.json()['api_key']}"}
 
