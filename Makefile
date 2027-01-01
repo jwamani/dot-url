@@ -1,4 +1,4 @@
-.PHONY: check lint format-check types test loadtest overload metrics-up metrics-down stack-up stack-update stack-update-test visitors stack-down stack-test tracing-up slo-test \
+.PHONY: check lint format-check types test loadtest overload capacity metrics-up metrics-down stack-up stack-update stack-update-test visitors stack-down stack-test tracing-up slo-test \
 	backup backup-test restore offsite-setup offsite-test offsite-fetch message-test message-log fix
 
 # Run the gates in parallel with: make -j4 check
@@ -23,6 +23,10 @@ loadtest:
 # What visitors get when there is too much to do, or when Postgres or Redis hangs
 overload:
 	uv run --no-sync python -m loadtests.overload
+
+# How much the complete service can handle, and what gives up first. Five minutes; stop yours first
+capacity:
+	uv run --no-sync python -m loadtests.capacity
 
 # Check that the alerts fire when they should, and only then
 slo-test:

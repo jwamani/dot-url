@@ -10,6 +10,7 @@ A URL shortener built to learn FastAPI and backend engineering, including behavi
 - `make fix`: apply safe lint fixes and formatting
 - `make loadtest`: redirect throughput and time per operation; run it with nothing else busy
 - `make overload`: what visitors get beyond the limits, and while Postgres or Redis hangs
+- `make capacity`: limits of the complete service; run `make stack-down` first (see `docs/load-report.md`)
 - `make metrics-up`: Prometheus and Grafana at localhost:3001 (see `docs/metrics.md`)
 - `make tracing-up`: the containers plus traces at localhost:16686; `make slo-test`: check the alert rules
 - `make message-test`, `make message-log`: see `docs/messages.md`
