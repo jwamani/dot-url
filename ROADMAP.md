@@ -176,10 +176,11 @@ second and the typical wait fell from 217 to 47 ms. A frozen Postgres no longer 
 - [x] Replace containers one by one, so that updates fail no requests ([lesson](docs/learning/08-rolling-updates.md))
 - [x] Several API containers, with the total connection count planned
 - [x] Final load report: where it saturates, what limits it, and what to do next ([report](docs/load-report.md))
+- [x] Keep 20 backups instead of 60: all of 2 days, then one a day ([why](docs/before-and-after.md#15-too-many-backups))
 - [ ] Save finished months of clicks only once, because backups fill the disk long before the processor is full
 
 **Result:** 2,800 visits per second with 2 API containers and 4,000 with 4, limited by the API's processor time. But at an
-average of 1 visit per second, a year of clicks needs 11 GB in the database and 143 GB in backups.
+average of 1 visit per second, a year of clicks needs 11 GB in the database and 51 GB in backups (153 GB before we kept fewer).
 
 ## Out of scope for now
 
