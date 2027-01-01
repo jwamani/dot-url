@@ -382,11 +382,15 @@ flowchart LR
     prometheus[(<b>Prometheus</b><br/>numbers and alerts)]:::tool
     grafana[<b>Grafana</b><br/>dashboard, error budget]:::tool
     jaeger[<b>Jaeger</b><br/>some requests, step by step]:::tool
+    watch[<b>Backup watch</b><br/>age of the backups]:::ours
+    messages[<b>Alertmanager</b><br/>messages to Telegram]:::tool
     logs[/Logs<br/>one JSON object per line/]:::outside
 
     prometheus -->|asks every 2 seconds| api
     prometheus -->|asks every 2 seconds| worker
     grafana --> prometheus
+    prometheus -->|asks every 2 seconds| watch
+    prometheus -->|alerts| messages
     api -->|1% of requests| jaeger
     worker -->|the same requests, later| jaeger
     api -->|failed and slow requests| logs
@@ -397,7 +401,7 @@ flowchart LR
     classDef outside fill:#f3f4f6,stroke:#6b7280,color:#111
 ```
 
-More: [metrics](metrics.md) and [seeing what happens](learning/07-visibility.md).
+More: [metrics](metrics.md), [messages](messages.md) and [seeing what happens](learning/07-visibility.md).
 
 ## 10. Why it is built this way
 
