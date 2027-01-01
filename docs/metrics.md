@@ -12,6 +12,7 @@ A short reference. For how Prometheus and Grafana work, and how to diagnose with
 | Grafana | Watching the service over time | `make metrics-up`, then <http://localhost:3001> |
 | Error budget | Is the service good enough? | The two panels at the top of the dashboard |
 | Alerts | What needs attention | <http://localhost:9090/alerts>; `make slo-test` checks the rules |
+| Messages | The same, without having to look | <http://localhost:8081>, or [your phone](messages.md) |
 | Traces | Where one request spent its time | `make tracing-up`, then <http://localhost:16686> |
 | Raw | Checking that a metric exists | `curl localhost:9464/metrics` while the app runs, 9466 for the worker |
 
@@ -34,6 +35,7 @@ Grafana shows the development server and load tests; choose with the `app` menu.
 | `clicks_queued_total` | Clicks offered to the queue, by `result`; anything but `queued` went to Postgres |
 | `clicks_written_total` | Clicks that the worker stored |
 | `click_queue_length` | Clicks waiting, as reported by the worker |
+| `backup_newest_timestamp_seconds`, `backups_not_sent` | Age of the newest backup, and how many have no copy elsewhere |
 | `process_cpu_seconds_total` | CPU time used; its rate is the number of cores in use |
 
 | `operation` | What it covers |

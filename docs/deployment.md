@@ -30,6 +30,7 @@ visitor ─▶ proxy ─▶ api (2 containers) ─▶ postgres
 | `redis` | Link cache and click queue | Slower, but working |
 | `postgres` | The data | Only cached links work |
 | `backup` | Saves the database every 6 hours ([guide](backups.md)) | No new backups |
+| `backup-watch` | Tells Prometheus how old the backups are | A [message](messages.md) says that nobody checks them |
 | `offsite` | Encrypts backups and sends them elsewhere ([guide](offsite-backups.md)), after `make offsite-setup` | Sent later |
 
 `api`, `worker` and `migrate` are the **same image** with different commands, so they can never be different
@@ -93,6 +94,8 @@ then the worker. If the new version does not start, it is removed and the old on
 `make metrics-up`, then choose `stack` and `stack worker` in the `app` menu at <http://localhost:3001>. Logs:
 `docker compose -f deploy/compose.yaml logs -f api worker`, one JSON object per line. Every answer has an
 `X-Request-ID` header, and searching for it finds that request, if it failed or was slow.
+
+When something breaks, you get a [message](messages.md), while `make metrics-up` is running.
 
 `make tracing-up` also starts a trace viewer at <http://localhost:16686>, and traces every tenth request. It keeps the
 traces in memory only. To send them elsewhere, set `TRACES_URL` and `TRACES_SHARE` in `deploy/.env`. More:
