@@ -16,6 +16,7 @@ A URL shortener built to learn FastAPI and backend engineering, including behavi
   (see `docs/deployment.md`)
 - `make stack-update`: new code without a pause; `make visitors`: see what visitors notice meanwhile
 - `make backup`, `make backup-test`, `make restore BACKUP=latest`: see `docs/backups.md`
+- `make offsite-setup`, `make offsite-test`, `make offsite-fetch`: see `docs/offsite-backups.md`
 - `uv run alembic upgrade head`: apply migrations
 - `uv run uvicorn src.main:app --reload`: run locally (reads `.env`)
 - `uv run python -m src.worker`: write queued clicks to the database; run it next to the app
@@ -58,6 +59,7 @@ interfaces in `application/interfaces`, and `container.py` wires them together.
 ## Security
 
 - Never store or log plaintext passwords or API keys.
+- The server only ever holds the public backup key and an upload-only storage key.
 - Identity comes from the authenticated key, never from the request body.
 - Logs hold no emails, addresses, link codes or query values. Request ids and trace ids are ours, never
   the visitor's.

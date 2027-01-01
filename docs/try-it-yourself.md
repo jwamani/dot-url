@@ -1,6 +1,6 @@
 # Try it yourself
 
-Ten experiments, from a first visit to breaking things on purpose. Each has the commands, what we saw, and why. The
+Eleven experiments, from a first visit to breaking things on purpose. Each has the commands, what we saw, and why. The
 output is real, from one laptop: your numbers will differ, but the pattern should not.
 
 | # | Experiment | Takes |
@@ -15,6 +15,7 @@ output is real, from one laptop: your numbers will differ, but the pattern shoul
 | 8 | [Make an alert fire](#8-make-an-alert-fire) | 6 minutes |
 | 9 | [Measure an old version against today's](#9-measure-an-old-version-against-todays) | 3 minutes |
 | 10 | [Lose the data and get it back](#10-lose-the-data-and-get-it-back) | 1 minute |
+| 11 | [Lose the backups too](#11-lose-the-backups-too) | 3 minutes |
 
 ## Before you start
 
@@ -321,6 +322,24 @@ make stack-test
 
 Anything created after the backup is gone: create a link between `make backup` and `make restore`, and it will not
 exist afterwards. The replaced database is kept, and the script prints how to delete it. More: [backups](backups.md).
+
+---
+
+## 11. Lose the backups too
+
+```sh
+make offsite-setup    # once
+make stack-up
+make offsite-test
+```
+
+```text
+OK: the copy is identical to deploy/backups/dot-url-20270101T001855Z.dump
+OK: dot-url-20270101T001855Z.dump restored in 1 s: 33 users, 31 links, 284244 clicks
+```
+
+Then follow [backups in another place](offsite-backups.md#1-try-it-on-this-machine): look at the encrypted files, delete
+the originals, and get them back.
 
 ---
 
