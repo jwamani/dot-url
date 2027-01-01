@@ -1,4 +1,4 @@
--- Arguments: "patient" or "impatient", then "redirect <first> <last>" or "signup".
+-- Arguments: "patient" or "impatient", then "redirect <first> <last>", "signup [tag for new emails]" or "create <API key>".
 -- Patient clients wait a second after a refusal, as Retry-After asks. Counts the answers by kind.
 local threads = {}
 
@@ -9,6 +9,7 @@ end
 
 function init(args)
   patient, kind, first, last = args[1] == "patient", args[2], tonumber(args[3]), tonumber(args[4])
+  key = args[3]
   waits = 0
   good, refused, failed, sent = 0, 0, 0, 0
   math.randomseed(id * 7919)
@@ -19,12 +20,16 @@ function request()
     return wrk.format("GET", "/api/c" .. math.random(first, last))
   end
   sent = sent + 1
+  if kind == "create" then
+    local headers = {["Content-Type"] = "application/json", ["Authorization"] = "Bearer " .. key}
+    return wrk.format("POST", "/api/link", headers, '{"original_url": "https://example.com/new"}')
+  end
   -- A different address each time, like a flood from many machines.
   local headers = {
     ["Content-Type"] = "application/json",
     ["X-Forwarded-For"] = string.format("10.%d.%d.%d", id, math.floor(sent / 250), sent % 250 + 1),
   }
-  local body = string.format('{"email": "u%d-%d@example.com", "password": "long-password"}', id, sent)
+  local body = string.format('{"email": "u%s%d-%d@example.com", "password": "long-password"}', key or "", id, sent)
   return wrk.format("POST", "/api/users", headers, body)
 end
 
@@ -38,7 +43,7 @@ function delay()
 end
 
 function response(status)
-  if status == 302 or status == 200 then
+  if status == 302 or status == 200 or status == 201 then
     good = good + 1
   elseif status == 429 or status == 503 then
     refused = refused + 1
