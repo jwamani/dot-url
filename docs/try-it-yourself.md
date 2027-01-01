@@ -325,6 +325,34 @@ make stack-test
 Anything created after the backup is gone: create a link between `make backup` and `make restore`, and it will not
 exist afterwards. The replaced database is kept, and the script prints how to delete it. More: [backups](backups.md).
 
+**See which backups are kept.** This makes 30 days of empty pretend backups in a temporary folder, and runs the real script
+there. Your own backups are not touched:
+
+```sh
+folder=$(mktemp -d)
+for hours in $(seq 1 6 720); do
+  touch -d "$hours hours ago" "$folder/dot-url-$(date -u -d "$hours hours ago" +%Y%m%dT%H%M%SZ).dump"
+done
+ls "$folder" | wc -l
+BACKUP_DIR=$folder sh deploy/backup.sh thin
+ls "$folder"
+```
+
+```text
+120
+dot-url-20261218T063321Z.dump
+dot-url-20261219T003321Z.dump
+dot-url-20261220T003321Z.dump
+...
+dot-url-20261230T003321Z.dump
+dot-url-20261230T063321Z.dump
+dot-url-20261230T123321Z.dump
+...
+dot-url-20270101T003321Z.dump
+```
+
+Of 120 files, 21 are left: one a day at first, and all of them for the last two days.
+
 ---
 
 ## 11. Lose the backups too

@@ -95,7 +95,7 @@ restore:
 offsite-setup: deploy/.env
 	deploy/offsite/setup.sh
 
-# Send the newest backup away, get it back, decrypt and restore it
+# Send what is missing, get the newest copy back, decrypt and restore it
 offsite-test:
 	deploy/offsite/test.sh
 
