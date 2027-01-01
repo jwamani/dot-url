@@ -1,5 +1,5 @@
 .PHONY: check lint format-check types test loadtest overload metrics-up metrics-down stack-up stack-update stack-update-test visitors stack-down stack-test tracing-up slo-test \
-	backup backup-test restore fix
+	backup backup-test restore offsite-setup offsite-test offsite-fetch fix
 
 # Run the gates in parallel with: make -j4 check
 check: lint format-check types test
@@ -35,11 +35,13 @@ metrics-up:
 metrics-down:
 	docker compose -f observability/compose.yaml down
 
+# They must exist and be yours before a container uses them
+FOLDERS = deploy/backups deploy/offsite-data/state deploy/offsite-data/storage
 STACK = docker compose -f deploy/compose.yaml
 export BACKUP_USER := $(shell id -u):$(shell id -g)
 
 # The whole service in containers, at http://localhost:8080
-stack-up: deploy/.env | deploy/backups
+stack-up: deploy/.env | $(FOLDERS)
 	$(STACK) up -d --build --wait
 
 # Switch to the code in this folder, one container at a time, without visitors noticing
@@ -62,7 +64,7 @@ stack-test:
 	uv run --no-sync python deploy/smoke_test.py
 
 # The same, and every tenth request is traced: http://localhost:16686. `make stack-up` turns it off
-tracing-up: deploy/.env | deploy/backups
+tracing-up: deploy/.env | $(FOLDERS)
 	TRACES_URL=http://tracing:4318 TRACES_SHARE=0.1 $(STACK) --profile tracing up -d --build --wait
 
 # Backups also run by themselves; this makes one now
@@ -77,8 +79,20 @@ backup-test:
 restore:
 	deploy/restore.sh "$(BACKUP)"
 
-deploy/backups:
-	mkdir -m 700 $@
+# Encrypted copies of the backups in another place; test storage on this machine at first
+offsite-setup: deploy/.env
+	deploy/offsite/setup.sh
+
+# Send the newest backup away, get it back, decrypt and restore it
+offsite-test:
+	deploy/offsite/test.sh
+
+# Put a copy back into deploy/backups: make offsite-fetch, or with BACKUP=<file>
+offsite-fetch: | $(FOLDERS)
+	deploy/offsite/fetch.sh "$(or $(BACKUP),latest)"
+
+$(FOLDERS):
+	umask 077; mkdir -p $@
 
 # Random secrets, created once and readable only by you
 deploy/.env:
