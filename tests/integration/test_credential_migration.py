@@ -5,7 +5,7 @@ from argon2 import PasswordHasher
 from sqlalchemy import create_engine, text
 
 from alembic import command
-from src.infrastructure.repositories.api_key_repo_impl import APIKeyGen
+from src.infrastructure.security.api_key_generator import APIKeyGen
 
 BEFORE = "5648c308123e"
 HASHED = "a3f1c7d92b40"

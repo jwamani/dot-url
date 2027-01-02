@@ -1,6 +1,6 @@
 """Tests for the API key generator."""
 
-from src.infrastructure.repositories.api_key_repo_impl import APIKeyGen
+from src.infrastructure.security.api_key_generator import APIKeyGen
 
 
 def test_generate_uses_test_prefix_outside_production() -> None:
