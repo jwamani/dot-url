@@ -12,7 +12,7 @@ from src.infrastructure.observability.tracing import tracing
 from src.presentation.api.v1 import auth, limits, link, users
 from src.presentation.error_handler import register_exception_handlers
 from src.presentation.health import router as health_router
-from src.presentation.load_shedding import LoadSheddingMiddleware
+from src.presentation.middleware.load_shedding import LoadSheddingMiddleware
 from src.presentation.metrics_middleware import MetricsMiddleware
 from src.presentation.middleware.request_context import RequestContextMiddleware
 
