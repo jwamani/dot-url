@@ -261,7 +261,7 @@ replaced without touching them.
 | Turn an error into an HTTP answer | `presentation/error_handler.py` |
 | Change a limit or setting | `infrastructure/config.py`, or `container.py` for internal limits |
 | Add a metric | `infrastructure/observability/metrics.py` |
-| Change what is logged about a request | `presentation/request_context.py` |
+| Change what is logged about a request | `presentation/middleware/request_context.py` |
 | Change an objective or alert | `observability/rules.yaml`, then `make slo-test` |
 
 ## 7. The data

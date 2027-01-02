@@ -232,7 +232,7 @@ All 1,000 connections were accepted and shared one CPU core. Everyone waited, an
 **Principle: refuse early instead of letting everyone wait.** Accepting more work does not get more done. It only makes
 the line longer.
 
-**Today**, `src/presentation/load_shedding.py`:
+**Today**, `src/presentation/middleware/load_shedding.py`:
 
 ```python
 MAX_IN_PROGRESS = 100
@@ -510,7 +510,7 @@ old code to show. It did part of the work of a trace for all requests, including
 
 **Principle: pay only for what you use.** Decide first, with something cheap, and skip everything else.
 
-**Today**, `src/presentation/request_context.py`:
+**Today**, `src/presentation/middleware/request_context.py`:
 
 ```python
         if random() >= self._traces_share:  # ◀ almost every request leaves here
