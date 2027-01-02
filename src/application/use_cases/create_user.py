@@ -1,5 +1,5 @@
 from src.application.dtos.user_dtos import CreateUserRequest, UserResponse
-from src.application.interfaces import AbstractUnitOfWork, IApiKeyGenRepository, IPasswordHasher
+from src.application.interfaces import AbstractUnitOfWork, IApiKeyGenerator, IPasswordHasher
 from src.domain.entities.user import User
 
 
@@ -7,7 +7,7 @@ class CreateUser:
     def __init__(
         self,
         uow: AbstractUnitOfWork,
-        api_key_generator: IApiKeyGenRepository,
+        api_key_generator: IApiKeyGenerator,
         password_hasher: IPasswordHasher,
     ) -> None:
         self._uow = uow

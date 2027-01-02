@@ -1,11 +1,11 @@
 from uuid import UUID
 
-from src.application.interfaces import AbstractUnitOfWork, IApiKeyGenRepository
+from src.application.interfaces import AbstractUnitOfWork, IApiKeyGenerator
 from src.domain.exceptions.user_exceptions import InvalidApiKeyError
 
 
 class AuthenticateUser:
-    def __init__(self, uow: AbstractUnitOfWork, api_keys: IApiKeyGenRepository) -> None:
+    def __init__(self, uow: AbstractUnitOfWork, api_keys: IApiKeyGenerator) -> None:
         self._uow = uow
         self._api_keys = api_keys
 
