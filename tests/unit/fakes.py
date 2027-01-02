@@ -152,9 +152,6 @@ class FakeApiKeyGen(IApiKeyGenRepository):
     def hash_key(self, api_key: str) -> str:
         return f"hash of {api_key}"
 
-    def verify_key(self, api_key: str, hashed_key: str) -> bool:
-        return self.hash_key(api_key) == hashed_key
-
 
 class FakePasswordHasher(IPasswordHasher):
     async def hash(self, password: str) -> str:

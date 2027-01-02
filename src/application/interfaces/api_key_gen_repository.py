@@ -11,8 +11,3 @@ class IApiKeyGenRepository(ABC):
     def hash_key(self, api_key: str) -> str:
         """Hash the api key for secure storage"""
         pass
-
-    @abstractmethod
-    def verify_key(self, api_key: str, hashed_key: str) -> bool:
-        """Verify if the provided api key matches the hashed key"""
-        pass
