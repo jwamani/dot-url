@@ -246,7 +246,7 @@ replaced without touching them.
 | `IRateLimiter` | `limits/redis_rate_limiter.py` |
 | `IPasswordHasher` | `security/argon2_hasher.py` |
 | `AbstractIdGenerator` | `id_generation/nanoid_gen.py` |
-| `IApiKeyGenRepository` | `security/api_key_generator.py` |
+| `IApiKeyGenerator` | `security/api_key_generator.py` |
 
 `tests/unit/test_architecture.py` fails if an import breaks these rules.
 
