@@ -6,7 +6,7 @@ import httpx
 from starlette.types import Receive, Scope, Send
 
 from src.infrastructure.observability.metrics import Metrics
-from src.presentation.load_shedding import LoadSheddingMiddleware
+from src.presentation.middleware.load_shedding import LoadSheddingMiddleware
 
 
 async def test_extra_requests_are_refused_until_there_is_room() -> None:

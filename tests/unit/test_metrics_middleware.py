@@ -5,7 +5,7 @@ import pytest
 from fastapi import FastAPI
 
 from src.infrastructure.observability.metrics import Metrics
-from src.presentation.metrics_middleware import MetricsMiddleware
+from src.presentation.middleware.metrics import MetricsMiddleware
 
 
 @pytest.mark.parametrize(
