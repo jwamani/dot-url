@@ -11,7 +11,7 @@ from uuid import UUID, uuid4
 
 from src.application.interfaces import (
     AbstractUnitOfWork,
-    IApiKeyGenRepository,
+    IApiKeyGenerator,
     IPasswordHasher,
     IShortLinkRepository,
     IUserRepository,
@@ -143,7 +143,7 @@ class FakeIdGenerator(AbstractIdGenerator):
         return next(self._codes)
 
 
-class FakeApiKeyGen(IApiKeyGenRepository):
+class FakeApiKeyGen(IApiKeyGenerator):
     key = "sk_test_key"
 
     def generate(self, length: int = 32) -> str:

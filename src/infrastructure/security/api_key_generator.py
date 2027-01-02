@@ -1,12 +1,12 @@
 import hashlib
 import os
 
-from src.application.interfaces.api_key_gen_repository import IApiKeyGenRepository
+from src.application.interfaces.api_key_generator import IApiKeyGenerator
 
 # format sk_[environment]_[random_string]
 
 
-class APIKeyGen(IApiKeyGenRepository):
+class APIKeyGen(IApiKeyGenerator):
     def __init__(self, environment: str) -> None:
         self._environment = environment
 
