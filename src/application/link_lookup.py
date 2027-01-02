@@ -18,6 +18,7 @@ class LinkLookup:
     def __init__(self, uow_factory: Callable[[], AbstractUnitOfWork], cache: ILinkCache) -> None:
         self._uow_factory = uow_factory
         self._cache = cache
+        # dictionary of lookup tasks that are currently loading a code from the database. The task is removed when it completes, so that a new one is created on the next request.
         self._loading: dict[str, asyncio.Task[LinkTarget | None]] = {}
 
     async def find(self, code: str) -> LinkTarget | None:
@@ -30,6 +31,7 @@ class LinkLookup:
 
         task = self._loading.get(code)
         if task is None:
+            # this task is not awaited, so that it can continue even if the client disconnects. The result is awaited below, so that the client gets it when it is ready.
             task = asyncio.create_task(self._load(code))
             self._loading[code] = task
             task.add_done_callback(lambda _: self._loading.pop(code, None))
