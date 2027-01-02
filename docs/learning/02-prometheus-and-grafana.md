@@ -268,7 +268,7 @@ sum(rate(http_request_duration_seconds_count[1m]))
 | Step | File |
 | --- | --- |
 | Define every metric in one place | `src/infrastructure/observability/metrics.py` |
-| Time each HTTP request | `src/presentation/metrics_middleware.py` |
+| Time each HTTP request | `src/presentation/middleware/metrics.py` |
 | Time each query and count connections | `src/infrastructure/observability/database.py` |
 | Time waiting for a connection, and commits | `src/infrastructure/database/unit_of_work.py` |
 | Serve `/metrics` on its own port | `src/infrastructure/observability/server.py` |

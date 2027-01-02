@@ -159,7 +159,7 @@ Stopping an old one, after it has finished its requests...
 ```
 
 Not a single failure. To see it with a real change, edit something first, for example the message in
-`src/presentation/load_shedding.py`. `make stack-update-test` does the visiting and the updating in one terminal.
+`src/presentation/middleware/load_shedding.py`. `make stack-update-test` does the visiting and the updating in one terminal.
 
 **Why:** the new one works before the old one stops ([lesson](learning/08-rolling-updates.md)).
 
