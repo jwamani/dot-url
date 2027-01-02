@@ -14,7 +14,7 @@ from src.presentation.error_handler import register_exception_handlers
 from src.presentation.health import router as health_router
 from src.presentation.load_shedding import LoadSheddingMiddleware
 from src.presentation.metrics_middleware import MetricsMiddleware
-from src.presentation.request_context import RequestContextMiddleware
+from src.presentation.middleware.request_context import RequestContextMiddleware
 
 logger = logging.getLogger(__name__)
 
