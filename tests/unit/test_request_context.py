@@ -6,8 +6,8 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from src.presentation import request_context
-from src.presentation.request_context import RequestContextMiddleware
+from src.presentation.middleware import request_context
+from src.presentation.middleware.request_context import RequestContextMiddleware
 
 
 def _client() -> httpx.AsyncClient:

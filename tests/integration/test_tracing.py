@@ -9,7 +9,7 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from src.infrastructure.observability import tracing
-from src.presentation import request_context
+from src.presentation.middleware import request_context
 from tests.integration.conftest import LinkFactory
 
 
