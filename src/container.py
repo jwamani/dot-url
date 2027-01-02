@@ -27,7 +27,7 @@ from src.infrastructure.id_generation.nanoid_gen import NanoidIdGenerator
 from src.infrastructure.limits.bulkhead import Bulkhead
 from src.infrastructure.limits.redis_rate_limiter import RedisRateLimiter
 from src.infrastructure.observability.metrics import Metrics
-from src.infrastructure.repositories.api_key_repo_impl import APIKeyGen
+from src.infrastructure.security.api_key_generator import APIKeyGen
 from src.infrastructure.security.argon2_hasher import Argon2PasswordHasher
 
 
