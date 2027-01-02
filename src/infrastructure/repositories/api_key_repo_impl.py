@@ -1,5 +1,4 @@
 import hashlib
-import hmac
 import os
 
 from src.application.interfaces.api_key_gen_repository import IApiKeyGenRepository
@@ -22,6 +21,3 @@ class APIKeyGen(IApiKeyGenRepository):
         # A fast hash is right here: keys are 256 random bits, so they cannot be guessed the
         # way passwords can, and this runs on every authenticated request.
         return hashlib.sha256(api_key.encode()).hexdigest()
-
-    def verify_key(self, api_key: str, hashed_key: str) -> bool:
-        return hmac.compare_digest(self.hash_key(api_key), hashed_key)

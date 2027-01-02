@@ -18,9 +18,6 @@ def test_hash_key_is_deterministic() -> None:
     assert gen.hash_key("sk_test_abc") == gen.hash_key("sk_test_abc")
 
 
-def test_verify_key_roundtrip() -> None:
+def test_different_keys_have_different_hashes() -> None:
     gen = APIKeyGen("development")
-    key = "sk_test_abc"
-    hashed = gen.hash_key(key)
-    assert gen.verify_key(key, hashed) is True
-    assert gen.verify_key("sk_test_other", hashed) is False
+    assert gen.hash_key("sk_test_abc") != gen.hash_key("sk_test_other")
